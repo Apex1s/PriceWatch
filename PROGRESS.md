@@ -9,11 +9,12 @@
 
 - Public repo created: https://github.com/Apex1s/PriceWatch (remote over HTTPS). `main` and `chore/agent-docs` pushed. Commits use the GitHub noreply email (set in this repo's git config).
 
+- Knowledge graph built on branch `chore/graphify` (from `chore/agent-docs`): 177 nodes, 322 edges, 12 communities. Specs PW1–PW5 are linked to the code that implements them (INFERRED, to verify in the audit). Usage notes added to AGENTS.md.
+
 ### Next
-1. Owner: review and merge `chore/agent-docs` into `main` (no PR opened yet). Push at the end of each day.
-2. Build the knowledge graph with `/graphify`; add `graphify-out/` usage notes.
-3. Audit the code against PW1–PW5 in `specs/release.md`; list the gaps here.
-4. Improve the operations room (PW3) as the visible "agents at work" display.
+1. Owner: review and merge `chore/agent-docs`, then `chore/graphify`, into `main` (no PR opened yet). Push at the end of each day.
+2. Audit the code against PW1–PW5 in `specs/release.md`; list the gaps here.
+3. Improve the operations room (PW3) as the visible "agents at work" display.
 
 ### Blocked
 - Nothing.

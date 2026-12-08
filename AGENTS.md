@@ -27,4 +27,4 @@ Push, merge to `main`, deploy, publish, or delete anything.
 
 ## Visibility
 - The operations room (`ops/crew.html`, `crew.py`, spec PW3) shows real agent events only: start, handoff, failure, finish. Idle agents must look idle. Never expose prompts, arguments, results or credentials.
-- Keep the knowledge graph (`/graphify`, output in `graphify-out/`) current after structural changes.
+- Knowledge graph: `graphify-out/GRAPH_REPORT.md` (overview), `graph.html` (open in a browser), `graph.json`. Look things up with `graphify def|callers|importers|outline <name>` or `graphify query "<question>"` before reading files. After structural changes run `/graphify . --update`. Only those three outputs are committed; the cache and manifest stay local.

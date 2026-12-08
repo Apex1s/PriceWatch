@@ -4,3 +4,8 @@ data/*.local.json
 backups/
 *.log
 .env*
+# graphify: share graph.json, graph.html, GRAPH_REPORT.md only
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/manifest.json
+graphify-out/cost.json

@@ -69,8 +69,8 @@
 
 ### Next
 1. Owner: review, then merge `feat/g6-weekly-ranges`.
-3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-4. A4 (optional): delete a rule, "at or below" alerts.
+2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+3. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

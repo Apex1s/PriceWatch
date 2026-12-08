@@ -1,0 +1,75 @@
+# G5 All commodity markets (DRAFT v0.1 — needs owner approval before any code)
+
+Owner request (2026-12-08): cover every commodity market, not only fertilizers. Owner decisions already taken: official World Bank download (not a hand-edited copy), **monthly** series, all four market groups below.
+
+This reverses two recorded constraints, which this spec replaces once approved:
+- `sources.md`: "Pink Sheet data, third-party benchmarks and price-reporting-agency assessments are excluded."
+- `specs/G0-discovery.md`: "3 to 5 rights-cleared fertilizer series". The product becomes a commodity reference desk. The Moroccan fertilizer buyer stays the first user, and fertilizers stay the default view.
+
+## 1. Source
+- **World Bank Commodity Price Data (the Pink Sheet), monthly file** `CMO-Historical-Data-Monthly.xlsx`, sheet "Monthly Prices", nominal US dollars, January 1960 to the latest month.
+- The file's address carries a release id that changes (for example `thedocs.worldbank.org/en/doc/<release-id>/related/CMO-Historical-Data-Monthly.xlsx`). The connector reads the link from `https://www.worldbank.org/en/research/commodity-markets` and accepts it only if it is on `thedocs.worldbank.org` and ends with that file name.
+- Allowlist: `www.worldbank.org` (page) and `thedocs.worldbank.org` (file). HTTPS only, no redirects, no retries, 12-second timeout, 1 MB page cap, 8 MB file cap. Standard library only: the `.xlsx` is read with `zipfile` and `xml.etree`.
+- Each refresh keeps the release id, the retrieval time and the SHA-256 of the raw file. That is the vintage fingerprint (G2).
+- The BLS fertilizer PPI series stay as they are. They are a different basis (U.S. producer index, 1982=100) and are never mixed with Pink Sheet prices.
+- No bundled seed of World Bank data until rights are settled (section 2). The first start fetches the file, or shows "no data yet" if it is offline.
+
+## 2. Rights: UNRESOLVED, owner decision needed
+What was checked on 2026-12-08 (exact pages):
+- The commodity-markets page shows no license name next to the data links. Under "Using this Data" it links to the dataset terms of use and to the public-licenses page.
+- `https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets` allows "non-commercial uses". Commercial use, derivative works and resale need written consent. Attribution: "The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, Legal."
+- `https://datacatalog.worldbank.org/public-licenses`: CC BY 4.0 is "the default license for all Datasets produced by the World Bank itself". Third-party datasets can carry other licenses.
+- The data catalog has no Pink Sheet entry (searches for "pink sheet" and "commodity price data" return 0 results), so no per-dataset license field was found.
+- Many Pink Sheet series credit third parties as underlying sources (for example Bloomberg Finance L.P., Energy Intelligence Group, Coal Week). `specs/G0-discovery.md` asks for rights approval "per series, including underlying contributors".
+
+Options:
+- **A. Admit for local, single-user, non-commercial use.** Show the World Bank attribution above on every page that shows Pink Sheet data. Record the decision in `sources.md`. Before any team, subscription or redistribution use (the G0 product bet), stop and ask the World Bank in writing.
+- **B. Wait** for written confirmation from the World Bank before ingesting anything.
+
+## 3. Markets and series
+Taken from the file's own section headings. 68 price series; the World Bank's "Natural gas index (2010=100)" is excluded because it is an index, not a price. Inventory taken from the annual file's headers; the monthly file is checked on first fetch, and any difference is reported, not guessed.
+
+| Market | Pink Sheet sections | Series (unit as published) |
+|---|---|---|
+| **Energy** (9) | Energy | Crude oil average*, Brent, Dubai, WTI ($/bbl); Coal Australian, South African ($/mt); Natural gas US, Europe; LNG Japan ($/mmbtu) |
+| **Agriculture** (36) | Beverages; Oils and meals; Grains; Other food | Cocoa, Coffee Arabica/Robusta, Tea avg/Colombo/Kolkata/Mombasa ($/kg); Coconut oil, Groundnuts, Fish meal, Groundnut oil, Palm oil, Palm kernel oil, Soybeans, Soybean oil, Soybean meal ($/mt); Barley, Maize, Sorghum, Rice Thai 5%/25%/A.1, Rice Viet Nam 5%, Wheat US SRW/HRW ($/mt); Banana Europe/US, Orange, Beef, Chicken, Lamb, Shrimps Mexican, Sugar EU/US/world ($/kg); Tobacco US import unit value ($/mt) |
+| **Metals and minerals** (10) | Metals and minerals; Precious metals | Aluminum, Copper, Lead, Tin, Nickel, Zinc ($/mt); Iron ore cfr spot ($/dmtu); Gold, Platinum, Silver ($/troy oz) |
+| **Fertilizers and other** (13) | Fertilizers; Timber; Other raw materials | Phosphate rock, DAP, TSP, Urea, Potassium chloride ($/mt); Logs Cameroon/Malaysian, Sawnwood Cameroon/Malaysian ($/m³); Plywood (¢/sheet); Cotton A Index, Rubber TSR20, Rubber RSS3 ($/kg) |
+
+\* "Crude oil, average" is the World Bank's own equal-weight average of Brent, Dubai and WTI. It is republished as the World Bank labels it. PriceWatch itself never averages series.
+
+No carbon credits: the Pink Sheet has none, and no rights-cleared public source has been reviewed. Lumber is covered by logs, sawnwood and plywood.
+
+Each series carries `market` (one of the four above) and `section` (the Pink Sheet heading) in its metadata. Its `basis` is the World Bank's own description (grade, origin, terms such as f.o.b. or c.i.f.). Its unit is exactly as published: no currency, unit, grade or incoterm conversion (G2).
+
+## 4. Method
+- The series are monthly, so methodology v1.1 applies unchanged: walk-forward forecast, interval, unusual-move flags at 3× typical monthly error, source age in months.
+- Gaps (the "…" cells) are not filled. When fewer than 12 consecutive months end at the latest observation, `forecast_note` says so.
+- Some series start late or stop (for example TSR20 rubber). A series whose latest observation is more than 3 months old is shown as stale, not hidden.
+
+## 5. API and performance
+At about 70 series × up to 800 months, sending every point in `/api/state` every 3 seconds would be several MB per poll. Proposed change (`specs/openapi.json` updated before code):
+- `/api/state` returns each series' metadata, `summary` (latest, previous, change, 12-month range, flag count), `forecast` and `forecast_note`, but no `points` or `flags`.
+- New `/api/series?id=<id>`: full points and flags for one series.
+- The target stays at most 500 ms per cached read; `test_perf.py` covers the new shape.
+- No change to the database tables. Metadata already lives in `observations.meta` as JSON; it gains `market` and `section`.
+
+## 6. Screens
+- **Desk:** market tabs (Fertilizers default, then Energy, Agriculture, Metals and minerals, All) above the pulse cards. Cards are grouped by section and loaded on demand. The side-by-side matrix compares only series within one section; it never averages.
+- **Signals:** the glance table gains the same market tabs and a section column.
+- **Operations room:** unchanged stations. The scout reports "N series from World Bank, M from BLS". The audit reports rejects per market.
+- **Palette** (to confirm; the flag red stays unique to unusual moves):
+
+| Market | Name | Accent / deep | Drawn from |
+|---|---|---|---|
+| Energy | Crude amber | `#B5762F` / `#6E4518` | crude oil in the light |
+| Agriculture | Olive grove | `#7F8C3A` / `#4F5A20` | olive and wheat fields |
+| Metals and minerals | Hematite slate | `#6F6A75` / `#45414B` | iron ore and steel |
+| Fertilizers and other | existing field palettes (phosphate ochre, ammonia frost, blend, field gold); timber and fibres use Cork `#A68A64` / `#6B5539` | phosphate rock, bark |
+
+## 7. Work plan (after approval)
+1. Connector `worldbank.py` + offline tests on a small synthetic `.xlsx` fixture (no World Bank data in the repo).
+2. Series inventory per market, by four parallel agents (owner approved grouping agents by market). Each one checks its market's names, units and World Bank basis text against the fetched file and writes its part of `markets-worldbank.json`.
+3. API change (section 5) and its tests.
+4. Desk and signals market tabs and palettes.
+5. `sources.md` rights record, PROGRESS, graph refresh.

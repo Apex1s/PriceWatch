@@ -107,6 +107,22 @@ class ParseTests(unittest.TestCase):
             licensed.parse(workbook(rows), MONTHLY, 'x.xlsx', TODAY)
 
 
+    def test_freight_low_high_ave_keeps_weeks_and_ranges(self):
+        entry = dict(MONTHLY, header_row=1, period_column='A', frequency='weekly', values='low-high-ave', forecast='none',
+                     series=[{'id': 'LIC.f-route', 'column': 'Morocco - India', 'name': 'Freight', 'basis': 'Freight.'}])
+        del entry['unit_cell']
+        rows = [['Back', 'Morocco - India', None, None], [None, 'low', 'high', 'ave'],
+                [serial(2026, 10, 2), 30, 34, 31], [serial(2026, 10, 9), 32, 36, None], [serial(2026, 11, 6), 33, 35, 34]]
+        batch, _, rep = licensed.parse(workbook(rows, 'Freight'), dict(entry, sheet='Freight'), 'f.xlsx', TODAY)
+        self.assertEqual(batch[0]['points'], [{'date': '2026-10-01', 'value': 32.5}, {'date': '2026-11-01', 'value': 34.0}])  # ave, else midpoint
+        d = rep['details']['LIC.f-route']
+        self.assertEqual(d['weekly'][1], {'date': '2026-10-09', 'value': 34.0, 'low': 32.0, 'high': 36.0})
+        self.assertEqual(d['range'], [{'date': '2026-10-01', 'low': 30.0, 'high': 36.0}, {'date': '2026-11-01', 'low': 33.0, 'high': 35.0}])
+        self.assertIn('Published average of low and high', batch[0]['basis'])
+        rows[1] = [None, 'low', 'high', 'mid']
+        with self.assertRaisesRegex(ValueError, 'Low/High/Ave'):
+            licensed.parse(workbook(rows, 'Freight'), dict(entry, sheet='Freight'), 'f.xlsx', TODAY)
+
 class ConfigAndStoreTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory(); self.addCleanup(self.dir.cleanup); self.root = Path(self.dir.name)
@@ -162,6 +178,8 @@ class ConfigAndStoreTests(unittest.TestCase):
         self.assertEqual([o['series_id'] for o in lic['LIC.agency-dap']['outlooks']], ['LIC.agency-dap', 'LIC.agency-map'])  # own first
         self.assertEqual(lic['LIC.agency-map']['outlooks'][0]['series_id'], 'LIC.agency-map')
         self.assertTrue((self.root / 'licensed.sqlite').exists())
+        self.assertEqual(lic['LIC.agency-dap']['range'][0], {'date': '2026-09-01', 'low': 600.0, 'high': 620.0})  # kept for the chart
+        self.assertNotIn('range', next(s for s in rt.light if s['id'] == 'LIC.agency-dap'))  # but not sent with every state poll
         self.assertFalse(any(e['status'] == 'error' for e in rt.store.rows('select status from events')))
 
 if __name__ == '__main__':

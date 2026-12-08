@@ -27,12 +27,21 @@ class LicensedStore(Store):
         super().__init__(path)
         with self.db() as c:
             c.execute('create table if not exists outlooks(sid text primary key, source text, points text, seen text)')
+            c.execute('create table if not exists details(sid text primary key, data text, seen text)')  # weekly points and low/high ranges
 
     def save_outlooks(self, outlooks):
         with self.db() as c:
             for sid, o in outlooks.items():
                 c.execute('insert into outlooks values(?,?,?,?) on conflict(sid) do update set source=excluded.source,points=excluded.points,seen=excluded.seen',
                           (sid, o['source'], json.dumps(o['points']), now()))
+
+    def save_details(self, details):
+        with self.db() as c:
+            for sid, d in details.items():
+                c.execute('insert into details values(?,?,?) on conflict(sid) do update set data=excluded.data,seen=excluded.seen', (sid, json.dumps(d), now()))
+
+    def details(self):
+        return {r['sid']: json.loads(r['data']) for r in self.rows('select * from details')}
 
     def outlooks(self):
         return {r['sid']: {'source': r['source'], 'points': json.loads(r['points'])} for r in self.rows('select * from outlooks')}
@@ -48,7 +57,7 @@ def config(path=CONFIG):
     ids = set()
     for f in cfg['files']:
         if (not isinstance(f, dict) or not FILE_KEYS <= set(f) or set(f) - FILE_KEYS - OPTIONAL
-                or f['frequency'] not in ('monthly', 'weekly') or f['values'] not in ('single', 'low-high')
+                or f['frequency'] not in ('monthly', 'weekly') or f['values'] not in ('single', 'low-high', 'low-high-ave')
                 or f['forecast'] not in ('none', 'format', 'column') or not isinstance(f['header_row'], int) or f['header_row'] < 1
                 or not re.fullmatch(r'[A-Z]{1,3}', f['period_column']) or not f['series']):
             raise ValueError(f'Invalid licensed file entry: {f.get("pattern") if isinstance(f, dict) else f!r}')
@@ -134,18 +143,20 @@ def parse(blob, entry, file_name, today=None):
         if 'unit_row' in entry and _text(rows[entry['unit_row'] - 1].get(k)).strip() != entry['unit']:
             raise ValueError(f'{file_name}: unit changed for {s["column"]!r}')
         start = h + 1
-        if entry['values'] == 'low-high':
+        ranged = entry['values'] != 'single'
+        if ranged:
+            want = ['low', 'high'] + (['ave'] if entry['values'] == 'low-high-ave' else [])
             pair = next((i for i in range(h + 1, min(h + 4, len(rows)))
-                         if _text(rows[i].get(k)).strip().lower() == 'low' and _text(rows[i].get(k + 1)).strip().lower() == 'high'), None)
+                         if [_text(rows[i].get(k + j)).strip().lower() for j in range(len(want))] == want), None)
             if pair is None:
-                raise ValueError(f'{file_name}: no Low/High pair under {s["column"]!r}')
+                raise ValueError(f'{file_name}: no {"/".join(w.title() for w in want)} columns under {s["column"]!r}')
             start = pair + 1
         fk = None
         if entry['forecast'] == 'column':
             if s['forecast_column'] not in where:
                 raise ValueError(f'{file_name}: forecast column {s["forecast_column"]!r} not found')
             fk = where[s['forecast_column']]
-        actual, ahead, last = {}, {}, None
+        actual, ahead, last, weeks, ranges = {}, {}, None, [], {}
         for r in rows[start:]:
             month, day = _period(r.get(pc))
             if month is None:
@@ -155,9 +166,11 @@ def parse(blob, entry, file_name, today=None):
                 report['out_of_sequence'].setdefault(sid, []).append(when)
                 continue
             last = day or month
-            if entry['values'] == 'low-high':
+            lo = hi = None
+            if ranged:
                 lo = _number(_text(r.get(k)), report, sid, when); hi = _number(_text(r.get(k + 1)), report, sid, when)
-                v = (lo + hi) / 2 if lo is not None and hi is not None else None
+                ave = _number(_text(r.get(k + 2)), report, sid, when) if entry['values'] == 'low-high-ave' else None
+                v = ave if ave is not None else (lo + hi) / 2 if lo is not None and hi is not None else None
             else:
                 v = _number(_text(r.get(k)), report, sid, when)
             fmt = r.get(pc)[1] if isinstance(r.get(pc), tuple) else None
@@ -174,16 +187,27 @@ def parse(blob, entry, file_name, today=None):
             if month > today:
                 raise ValueError(f'{file_name}: an actual price dated {month:%Y-%m}, after today, in {s["column"]!r}')
             actual.setdefault(month, []).append(v)
+            if entry['frequency'] == 'weekly':
+                weeks.append({'date': when, 'value': round(v, 4), **({'low': lo, 'high': hi} if lo is not None and hi is not None else {})})
+            if lo is not None and hi is not None:
+                g = ranges.setdefault(month, [lo, hi]); g[0] = min(g[0], lo); g[1] = max(g[1], hi)
         if not actual:
             raise ValueError(f'{file_name}: no actual prices for {s["column"]!r}')
         weekly = entry['frequency'] == 'weekly'
         points = [{'date': m.isoformat(), 'value': round(sum(v) / len(v), 4)} for m, v in sorted(actual.items())]
-        basis = s['basis'] + (' Monthly average of weekly assessments.' if weekly else '') + (' Midpoint of low and high.' if entry['values'] == 'low-high' else '')
+        basis = s['basis'] + (' Monthly average of weekly assessments.' if weekly else '') + {'low-high': ' Midpoint of low and high.', 'low-high-ave': ' Published average of low and high.'}.get(entry['values'], '')
         source = f'{entry["publisher"]}, {entry["product"]} ({file_name})'
         batch.append({'id': sid, 'name': f'{entry["publisher"]}: {s["name"]}', 'unit': entry['unit'], 'basis': basis,
                       'source_url': 'licensed:' + file_name, 'license': f'Licensed, private. {source}. {NOTICE}',
                       'market': 'licensed', 'section': f'{entry["publisher"]} ({entry["product"]})', 'points': points,
                       **({'compare': s['compare']} if 'compare' in s else {})})
+        extra = {}
+        if weeks:
+            extra['weekly'] = weeks
+        if ranges:
+            extra['range'] = [{'date': m.isoformat(), 'low': lh[0], 'high': lh[1]} for m, lh in sorted(ranges.items())]
+        if extra:
+            report.setdefault('details', {})[sid] = extra
         if ahead:
             outlooks[sid] = {'source': source, 'points': [{'date': m.isoformat(), 'value': round(sum(v) / len(v), 4)} for m, v in sorted(ahead.items())]}
     return batch, outlooks, report
@@ -203,6 +227,6 @@ def load(path=CONFIG, today=None):
         b, o, r = parse(blob, entry, p.name, today)
         batch += b; outlooks.update(o)
         report['files'].append({'file': p.name, 'sha256': hashlib.sha256(blob).hexdigest(), 'series': len(b)})
-        for k in ('error_cells', 'rejected', 'out_of_sequence'):
-            report[k].update(r[k])
+        for k in ('error_cells', 'rejected', 'out_of_sequence', 'details'):
+            report.setdefault(k, {}).update(r.get(k, {}))
     return batch, outlooks, report

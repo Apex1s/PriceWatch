@@ -16,3 +16,9 @@ class StoreTests(unittest.TestCase):
   self.assertEqual(self.s.series(),[])
  def test_alert_crossing_not_duplicate(self):
   self.s.ingest(batch(80),'a');self.s.rule('test',90);self.s.ingest(batch(99),'b');self.s.evaluate();self.s.evaluate();self.assertEqual(len(self.s.rows('select * from alerts')),1)
+ def test_reopen_keeps_audit_rules_alerts(self):
+  self.s.ingest(batch(80),'a');self.s.rule('test',90);self.s.ingest(batch(99),'b');self.s.evaluate()
+  s2=Store(self.s.path)
+  self.assertEqual([r['run'] for r in s2.audit('test')],['b','a'])
+  self.assertEqual(s2.rows('select series_id,level from rules'),[{'series_id':'test','level':90.0}])
+  self.assertEqual(len(s2.rows('select * from alerts')),1); s2.evaluate(); self.assertEqual(len(s2.rows('select * from alerts')),1)

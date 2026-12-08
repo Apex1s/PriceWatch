@@ -12,7 +12,7 @@ Status: **Met** · **Partial** · **Gap** · **Untested** (implemented, no test 
 | PW4 threshold alerts, brief, bounded assistant | Partial | `Store.rule/evaluate` (one alert per upward crossing), `/brief`, `Runtime.answer` keyword-bounded, refuses causes | A4 |
 | PW5 restart keeps audit records and alerts | Met (A5 test) | All state in SQLite (`observations`, `runs`, `events`, `rules`, `alerts`) | A5 |
 | G1 targets: cached reads <500 ms, daily refresh | Met (A6 test: ~7 ms) | `automatic()` refreshes on start, then every 24 h | A6 |
-| G2 flag unusual genuine moves | Gap | No flagging anywhere | A7 |
+| G2 flag unusual genuine moves | Met in API (A7, Method v1.1) | `analytics_pw.unusual_moves`: change > 3× mean earlier absolute monthly change; `flags` on each series | UI not yet showing flags |
 | G2 quality = coverage/freshness | Partial (A8 source age shown) | No quality or source-age indicator; `asof` is the last run time, not source age | A8 |
 | G2 revisions append, unchanged re-import adds none | Met | `ingest` compares value+meta; `test_revision_preserves_original` | — |
 | G2 reject invalid batch, no gap filling, no averaging | Met | Transaction rolls back (`test_invalid_batch_rolls_back`); forecast uses latest uninterrupted run only | — |

@@ -110,8 +110,38 @@
     if ($('stages')._view !== view) { $('stages').innerHTML = view; $('stages')._view = view; }
   }
 
+  // Run history: one stacked bar per run in the events held, split by the time each station took. Reported timestamps only.
+  const INK = {scout: '#C9A66B', audit: '#8A6A3B', analyst: '#6E8FA3', signal: '#7F8C3A'};
+  function renderHistory() {
+    const runs = [...new Set(events.map(e => e.run))].slice(-21);
+    if (!runs.length) { $('history').innerHTML = '<p class="empty">No runs recorded yet.</p>'; return; }
+    const t = e => new Date(e.ts).getTime();
+    const data = runs.map(run => {
+      const mine = events.filter(e => e.run === run), parts = {};
+      for (const id of Object.keys(INK)) { const own = mine.filter(e => e.agent === id), a = own.find(e => e.status === 'start'); if (a) parts[id] = Math.max(0, t(own.at(-1)) - t(a)) / 1000; }
+      const end = mine.findLast(e => e.agent === 'control' && (e.status === 'done' || e.status === 'error'));
+      return {run, parts, total: (t(mine.at(-1)) - t(mine[0])) / 1000, ok: end ? end.status === 'done' && !mine.some(e => e.status === 'error') : null, failed: mine.some(e => e.status === 'error'), at: mine[0].ts};
+    });
+    const oneDay = new Set(data.map(d => new Date(d.at).toDateString())).size === 1;
+    const W = 610, H = 233, L = 42, R = 8, T = 13, B = 34, max = Math.max(1, ...data.map(d => d.total)) * 1.1, bw = (W - L - R) / data.length;
+    const y = v => T + (H - T - B) * (1 - v / max), ticks = [0, max / 2.2, max / 1.1].map(v => Math.round(v));
+    const bars = data.map((d, i) => {
+      let base = 0;
+      const segs = Object.keys(INK).filter(id => d.parts[id]).map(id => { const h = d.parts[id], r = `<rect x="${(L + i * bw + bw * .19).toFixed(1)}" width="${(bw * .62).toFixed(1)}" y="${y(base + h).toFixed(1)}" height="${Math.max(.5, y(base) - y(base + h)).toFixed(1)}" fill="${INK[id]}"><title>${esc(d.run)} · ${byId[id].name}: ${secs(h * 1000)}</title></rect>`; base += h; return r; }).join('');
+      const mark = d.failed ? `<circle cx="${(L + i * bw + bw / 2).toFixed(1)}" cy="${(y(d.total) - 8).toFixed(1)}" r="4" fill="#B5523B"><title>${esc(d.run)} stopped with an error</title></circle>` : '';
+      return segs + mark + `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 18}" font-size="10" text-anchor="middle" fill="#6B5A4A">${esc(oneDay ? new Date(d.at).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}) : new Date(d.at).toLocaleDateString(undefined, {day: 'numeric', month: 'short'}))}</text>`;
+    }).join('');
+    const grid = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D8CDB8"/><text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#6B5A4A">${v} s</text>`).join('');
+    const ok = data.filter(d => d.ok).length, bad = data.filter(d => d.failed).length, avg = data.reduce((a, d) => a + d.total, 0) / data.length;
+    const view = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Duration of the last ${data.length} runs, split by station">${grid}${bars}</svg>
+      <ul class="chart-key">${Object.keys(INK).map(id => `<li><span class="swatch block" style="background:${INK[id]};opacity:1"></span>${byId[id].name}</li>`).join('')}<li><span class="dotk"></span>Stopped with an error</li></ul>
+      <p class="chart-note">${data.length} runs in the events held · ${ok} completed · ${bad} with an error · average ${secs(avg * 1000)}.</p>`;
+    if ($('history')._view !== view) { $('history').innerHTML = view; $('history')._view = view; }
+  }
+
   function render() {
     const st = statuses();
+    renderHistory();
     renderStations(st); renderLog(); renderStrip(st); renderStages(st);
     $('run').disabled = !online || running || busy;
     $('run').textContent = busy ? 'Requesting…' : running ? 'Run in progress…' : 'Refresh sources';

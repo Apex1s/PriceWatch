@@ -70,8 +70,11 @@
 - `feat/g6-weekly-ranges` merged into `main` (`603641a`). First real refresh with licensed files ran clean (14 licensed series; rejected rows reported).
 - **Operations room v2** on `feat/ops-room-v2`: station captions with the last reported message, run timer, Stage by stage panel (per-station duration bars from event timestamps). Checked live on the running server.
 
+- `feat/ops-room-v2` merged into `main` (`f171d23`).
+- **Run history chart** on `feat/ops-run-history`: one stacked bar per run in the events held, split by station time, error runs marked, with counts and average duration. Built from event timestamps only.
+
 ### Next
-1. Owner: review the operations room, then merge `feat/ops-room-v2`.
+1. Owner: review, then merge `feat/ops-run-history`.
 2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 3. A4 (optional): delete a rule, "at or below" alerts.
 

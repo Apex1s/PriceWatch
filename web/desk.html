@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Market desk</title>
+<link rel="stylesheet" href="desk.css">
+<script defer src="core.js"></script>
+<script defer src="desk.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/" aria-current="page">Market desk</a>
+      <a href="/ops">Operations</a>
+      <a href="/brief">Brief</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+    <button id="run" type="button">Refresh sources</button>
+  </div>
+</header>
+
+<div class="evidence" aria-label="Evidence">
+  <div class="wrap" id="evidence"><span class="empty">Connecting to the local coordinator…</span></div>
+</div>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap">Fertilizer reference series · buyer view</p>
+      <h1>Did the market move with your quote?</h1>
+      <p>Official price indexes for the fertilizer groups you buy, with their dates, their source and how unusual each move is. A reference index is context for a negotiation, not a price you can pay today.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Morocco buyer view: these are U.S. producer price indexes (1982 = 100). No currency, freight, grade or incoterm conversion is applied.</p>
+  </div>
+
+  <div class="pulse" id="pulse" aria-label="Market pulse"></div>
+
+  <section aria-labelledby="detailTitle">
+    <div class="head">
+      <div><p class="cap" id="detailCap">Series</p><h2 id="detailTitle">Select a series</h2></div>
+    </div>
+    <div class="detail">
+      <div class="panel chart">
+        <div id="chart"></div>
+        <div class="legend" aria-hidden="true">
+          <span><i style="background:var(--accent)"></i>Observations</span>
+          <span><i style="background:var(--flag);border-radius:50%"></i>Unusual move (&gt; 3× typical)</span>
+          <span><i style="background:var(--band);border:1px solid var(--band-line)"></i>Next-month forecast range</span>
+        </div>
+      </div>
+      <div class="panel facts" id="facts"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="matrixTitle">
+    <div class="head"><h2 id="matrixTitle">Side by side</h2><p class="cap">Same basis, never averaged</p></div>
+    <div class="matrix" id="matrix"></div>
+  </section>
+
+  <section aria-labelledby="auditTitle">
+    <div class="head"><h2 id="auditTitle">Observation record</h2><button id="audit" type="button">Load audit</button></div>
+    <div class="panel audit" id="records"><span class="empty">Retrieval times, runs and revisions for the selected series.</span></div>
+  </section>
+
+  <footer>
+    Source: U.S. Bureau of Labor Statistics, Producer Price Index (public domain; BLS cannot vouch for data or analyses after retrieval). Forecasts, flags and summaries are PriceWatch outputs, not BLS publications. Local workstation only.
+  </footer>
+</main>
+</body>
+</html>

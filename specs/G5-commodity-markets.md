@@ -35,7 +35,7 @@ Taken from the file's own section headings. **70 price series** in the monthly f
 | **Energy** (9) | Energy | Crude oil average*, Brent, Dubai, WTI ($/bbl); Coal Australian, South African ($/mt); Natural gas US, Europe; LNG Japan ($/mmbtu) |
 | **Agriculture** (38) | Beverages; Oils and meals; Grains; Other food | Cocoa, Coffee Arabica/Robusta, Tea avg/Colombo/Kolkata/Mombasa ($/kg); Coconut oil, Groundnuts, Fish meal, Groundnut oil, Palm oil, Palm kernel oil, Soybeans, Soybean oil, Soybean meal, Rapeseed oil, Sunflower oil ($/mt); Barley, Maize, Sorghum, Rice Thai 5%/25%/A.1, Rice Viet Nam 5%, Wheat US SRW/HRW ($/mt); Banana Europe/US, Orange, Beef, Chicken, Lamb, Shrimps Mexican, Sugar EU/US/world ($/kg); Tobacco US import unit value ($/mt) |
 | **Metals and minerals** (10) | Metals and minerals; Precious metals | Aluminum, Copper, Lead, Tin, Nickel, Zinc ($/mt); Iron ore cfr spot ($/dmtu); Gold, Platinum, Silver ($/troy oz) |
-| **Fertilizers and other** (13) | Fertilizers; Timber; Other raw materials | Phosphate rock, DAP, TSP, Urea, Potassium chloride ($/mt); Logs Cameroon/Malaysian, Sawnwood Cameroon/Malaysian ($/m³); Plywood (¢/sheet); Cotton A Index, Rubber TSR20, Rubber RSS3 ($/kg) |
+| **Fertilizers and other** (13) | Fertilizers; Timber; Other raw materials | Phosphate rock, DAP, TSP, Urea, Potassium chloride ($/mt); Logs Cameroon/Malaysian, Sawnwood Cameroon/Malaysian ($/m³); Plywood (cents/sheet); Cotton A Index, Rubber TSR20, Rubber RSS3 ($/kg) |
 
 \* "Crude oil, average" is the World Bank's own equal-weight average of Brent, Dubai and WTI. It is republished as the World Bank labels it. PriceWatch itself never averages series.
 
@@ -45,7 +45,8 @@ Each series carries `market` (one of the four above) and `section` (the Pink She
 
 ## 4. Method
 - The series are monthly, so methodology v1.1 applies unchanged: walk-forward forecast, interval, unusual-move flags at 3× typical monthly error, source age in months.
-- Gaps (the "…" cells) are not filled. When fewer than 12 consecutive months end at the latest observation, `forecast_note` says so.
+- Gaps (the "…" or ".." cells) are not filled. Spreadsheet error cells (`#VALUE!`) and non-positive values (for example Rice, Thai 25% is 0 from March to June 2008) are rejected one observation at a time, never filled, and listed in the run's events. A future month, a missing header or a changed unit fails the whole refresh.
+- Gaps are not filled. When fewer than 12 consecutive months end at the latest observation, `forecast_note` says so.
 - Some series start late or stop (for example TSR20 rubber). A series whose latest observation is more than 3 months old is shown as stale, not hidden.
 
 ## 5. API and performance

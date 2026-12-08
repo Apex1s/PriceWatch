@@ -10,7 +10,7 @@
   const TABS = [...PW.MARKETS, ['all', 'All']];
   const LABEL = Object.fromEntries(PW.MARKETS);
   // Tab accents: fertilizers and All keep the phosphate ground the desk was designed on.
-  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
+  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), licensed: PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
   let state = null, selected = null, lastEvent = 0, polling = false, notice = '', tab = 'fertilizers-other';
   const full = new Map(), pending = new Map();   // full series by id|asof; fetch errors/in-flight by id|asof
 
@@ -61,6 +61,7 @@
     const url = wb ? String(wb.source_url) : '', release = url ? url.slice(url.indexOf('/doc/') + 5, url.indexOf('/doc/') + 17) : '';
     const sources = ['U.S. BLS · Producer Price Index'];
     if (state.series.some(isWB)) sources.push('World Bank · Pink Sheet' + (release ? ` (release ${esc(release)}…)` : ''));
+    if (state.series.some(s => s.market === 'licensed')) sources.push('your licensed files (private)');
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('evidence').innerHTML = [
       item('Source', sources.join(' and ')),
@@ -193,7 +194,7 @@
     </tbody></table>`;
   }
 
-  function renderFooter() { $('wbFooter').hidden = !state.series.some(isWB); }
+  function renderFooter() { $('wbFooter').hidden = !state.series.some(isWB); $('licFooter').hidden = !state.series.some(s => s.market === 'licensed'); }
 
   function render() {
     if (!state) return;

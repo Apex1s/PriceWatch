@@ -9,10 +9,19 @@ import crew
 ROOT=Path(__file__).resolve().parent
 
 class Runtime:
-    def __init__(self,path):
-        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.reload()
+    def __init__(self,path,licensed_config=None):
+        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None
+        if licensed_config and Path(licensed_config).exists():  # G6: licensed values live in their own database beside the main one
+            from licensed import LicensedStore
+            self.lic=LicensedStore(str(Path(path).with_name('licensed.sqlite')))
+        self.reload()
+    def store_for(self,sid): return self.lic if self.lic and str(sid).startswith('LIC.') else self.store
     def reload(self):
         data=self.store.series()
+        if self.lic:
+            ahead=self.lic.outlooks(); lic=self.lic.series()
+            for s in lic: s['outlook']=ahead.get(s['id'])
+            data+=lic
         if data:
             from analytics_pw import forecast,unavailable_reason,unusual_moves
             for s in data:
@@ -32,17 +41,32 @@ class Runtime:
                 import feeds,worldbank
                 batch=feeds.load()
                 wb,report=worldbank.load(); batch=batch+wb
+            lic=None
+            if self.lic:
+                try:
+                    import licensed
+                    lic=licensed.load(self.licensed_config)
+                    if lic: ev(agent,'done',f"{len(lic[0])} licensed series from {len(lic[2]['files'])} local files (private)")
+                except Exception as e:
+                    logging.exception('Licensed import failed');ev(agent,'error',f'Licensed files not imported: {type(e).__name__}: {e}'[:300])
             ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)} BLS + {len(wb)} World Bank series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
             if report and (report['rejected'] or report['error_cells']): ev(agent,'done','Rejected, not filled: '+'; '.join(f"{k} {', '.join(v)}" for k,v in report['rejected'].items())+('; error cells: '+', '.join(f'{k} ×{n}' for k,n in report['error_cells'].items()) if report['error_cells'] else ''))
             if report and report['new_headers']: ev(agent,'done','New World Bank headers not ingested (review first): '+', '.join(report['new_headers']))
-            ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')
+            if lic:
+                self.lic.ingest(lic[0],run);self.lic.save_outlooks(lic[1]);r=lic[2]
+                skipped=[f"{k} {', '.join(v)}" for key in ('out_of_sequence','rejected') for k,v in r[key].items()]+[f'{k} error cells ×{n}' for k,n in r['error_cells'].items()]
+                if skipped: ev(agent,'done','Licensed rows rejected, not filled: '+'; '.join(skipped))
+            ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();self.lic and self.lic.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')
         except Exception as e:
             logging.exception('Pipeline failed');ev(agent,'error',f'{type(e).__name__}: stage failed; inspect local server log');ev('control','error','Run incomplete')
         finally: self.lock.release()
     def state(self,after=None):
         s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1')
         ev=s.rows('select * from (select * from events order by id desc limit 180) order by id') if after is None else s.rows('select * from events where id>? order by id limit 500',(after,))
-        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
+        alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level from rules')
+        if self.lic:
+            alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level from rules')
+        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None)
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
         if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')
@@ -68,8 +92,8 @@ def scheduled_refresh(rt,wait=time.sleep,retry=60):
     logging.warning('Daily refresh deferred: another run is in progress')
     while not rt.start(): wait(retry)
 
-def make_server(path,port):
-    rt=Runtime(path)
+def make_server(path,port,licensed_config=None):
+    rt=Runtime(path,licensed_config)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def send(self,code,payload,ctype='application/json'):
@@ -86,9 +110,9 @@ def make_server(path,port):
                 s=next((s for s in rt.data if s['id']==parse_qs(u.query).get('id',[''])[0]),None)
                 return self.send(200,s) if s else self.send(404,{'error':'Unknown series'})
             if path=='/api/crew':return self.send(200,crew.snapshot())
-            if path=='/api/audit':return self.send(200,{'rows':rt.store.audit(parse_qs(u.query).get('id',[''])[0])})
+            if path=='/api/audit':return self.send(200,{'rows':rt.store_for(parse_qs(u.query).get('id',[''])[0]).audit(parse_qs(u.query).get('id',[''])[0])})
             if path=='/brief':
-                lines=['PRICEWATCH | Weekly desk brief',datetime.now(timezone.utc).date().isoformat(),'Latest available observations; these are not weekly price changes.','']
+                lines=['PRICEWATCH | Weekly desk brief',datetime.now(timezone.utc).date().isoformat(),'Latest available observations; these are not weekly price changes.']+(['Includes licensed data: for your own use, do not share.'] if any(x['id'].startswith('LIC.') for x in rt.data) else [])+['']
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}",s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
@@ -109,14 +133,14 @@ def make_server(path,port):
                 if self.path=='/api/run':
                     if not rt.start():return self.send(409,{'error':'Worker already running'})
                     return self.send(202,{'started':True})
-                if self.path=='/api/rules': rt.store.rule(d['series_id'],d['level']);return self.send(200,{'saved':True})
+                if self.path=='/api/rules': rt.store_for(d['series_id']).rule(d['series_id'],d['level']);return self.send(200,{'saved':True})
                 if self.path=='/api/ask':return self.send(200,rt.answer(d['series_id'],d['question']))
                 return self.send(404,{'error':'Not found'})
             except (ValueError,TypeError,KeyError,OverflowError,TimeoutError):return self.send(400,{'error':'Invalid request values'})
     h=ThreadingHTTPServer(('127.0.0.1',port),Handler);h.runtime=rt;return h
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765);args=parser.parse_args();d=ROOT/'data';d.mkdir(exist_ok=True);srv=make_server(d/'pricewatch.sqlite',args.port);rt=srv.runtime
+    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765);args=parser.parse_args();d=ROOT/'data';d.mkdir(exist_ok=True);import licensed;srv=make_server(d/'pricewatch.sqlite',args.port,licensed.CONFIG);rt=srv.runtime
     def automatic():
         if not rt.data and (d/'seed.json').exists():
             rt.start(True)

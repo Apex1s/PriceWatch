@@ -1,6 +1,6 @@
-# G6 Licensed files, private import (DRAFT, awaiting the owner's approval)
+# G6 Licensed files, private import (v1.0, approved by the owner 2026-12-08)
 
-Owner request (2026-12-08): look at the licensed price files the owner already holds (price-reporting agencies and consultancies) and make them useful in PriceWatch. Nothing below is built until the owner approves this spec.
+Owner request (2026-12-08): look at the licensed price files the owner already holds (price-reporting agencies and consultancies) and make them useful in PriceWatch. Approved as written on 2026-12-08. Approving it also confirms open questions 1 and 2 (section 6).
 
 This would relax one recorded constraint: `sources.md` says "Price-reporting-agency assessments stay excluded." The rule becomes "excluded from the repository and from anything shared; admitted only through a private, local import of files the owner is licensed to use."
 
@@ -29,7 +29,9 @@ Family 1 only, monthly or weekly prices, because it fits the existing series mod
 - A mapping per file family, kept in `licensed.local.json`: sheet name, header row, period column and encoding (date, `2020M01`, `2020Q1`, `3Q26`), columns to import (id, name, unit, basis), low/high handling (midpoint, shown as a band), and the forecast marker (a row flag or a paired column).
 - The importer reads `.xlsx` with the standard-library reader already used for the World Bank (`zipfile`, `xml.etree`).
 - Checks follow G5: reject a missing header, a changed unit or a non-finite value. Report rejected cells. Keep each file's SHA-256 and modified time as its vintage.
-- Weekly series are also averaged to calendar months for comparison with monthly series. The weekly points are kept.
+- Weekly series are averaged to calendar months, because the store, the forecast and the unusual-move method are monthly. Version 1 keeps only the monthly averages; storing the weekly points is a later step.
+- A row whose date is not after the previous row's date is a mislabelled row. It is rejected and reported, never re-dated. (Found on 2026-12-08: one Argus row labelled 2018-03 sits between 2019-02 and 2019-04.)
+- Forecast rows go to a separate `outlooks` table in the licensed database (the latest forecast per series, with its source), never into the price history.
 
 ## 5. What it gives the user
 - A **Licensed** market tab on the desk, with the agency assessments the user actually trades on (for example DAP and phosphate rock fob Morocco, sulphur and ammonia delivered to Morocco, freight on Moroccan routes).
@@ -39,4 +41,11 @@ Family 1 only, monthly or weekly prices, because it fits the existing series mod
 ## 6. Open questions for the owner
 1. Approve relaxing the `sources.md` exclusion as written in this spec?
 2. Do the owner's licences allow this local use? PriceWatch cannot check them, and the owner confirms.
-3. Which 5–10 series come first?
+3. Which 5–10 series come first? Not answered, so version 1 starts with 8 Morocco-relevant series (mapping in `licensed.example.json`): Argus DAP fob Morocco, phosphate rock fob Morocco, sulphur cfr north Africa and ammonia cfr Morocco; CRU DAP fob Morocco; Fertilizer Week DAP fob Morocco, phosphate rock fob Morocco (68–72% BPL) and ammonia cfr Morocco. The owner can change the list.
+
+## 7. Built in version 1 (2026-12-08)
+- `licensed.py`: importer, mapping checks and the licensed store. `test_licensed.py`: 7 offline tests on synthetic workbooks.
+- The pipeline imports the files on every run, including the offline snapshot run. A failure marks the scout station with an error and does not stop the BLS and World Bank refresh.
+- A **Licensed (private)** tab on the desk and on the signals page, with the do-not-share notice. Thresholds and alerts work on these series.
+- Not yet built: the low/high band on charts (version 1 shows the midpoint) and the file's modified time (only its SHA-256 is kept).
+- Next: the forecast comparison chart (section 5) and storing weekly points.

@@ -8,7 +8,7 @@
   const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
   const short = s => String(s.name || s.id).replace(/^U\.S\. PPI: |^World Bank: /, '');
   const TABS = [...PW.MARKETS, ['all', 'All']];
-  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
+  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), licensed: PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
   let tab = 'fertilizers-other';
   let state = null, selected = null, lastEvent = 0, polling = false, online = false, saving = false, asking = false, askedFor = null;
 
@@ -101,6 +101,7 @@
     if (!selected || !current() || (tab !== 'all' && current().market !== tab)) { const first = inTab()[0] || state.series[0]; selected = first && first.id; }
     renderTabs(); renderGlance(); renderRule(); renderAlerts(); renderAsk();
     $('wbFooter').hidden = !state.series.some(x => String(x.id).startsWith('WB.'));
+    $('licFooter').hidden = !state.series.some(x => x.market === 'licensed');
   }
 
   async function poll() {

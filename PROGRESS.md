@@ -46,7 +46,7 @@
 1. Owner: review http://127.0.0.1:8765/ops and http://127.0.0.1:8765/signals, then merge `chore/retire-workstation` (it contains `feat/ops-room` and `feat/signals`).
 2. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-5. A4 (optional): delete a rule, "at or below" alerts.
+4. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

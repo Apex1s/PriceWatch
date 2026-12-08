@@ -37,7 +37,7 @@ class Store:
         digest=hashlib.sha256(json.dumps(batch,sort_keys=True).encode()).hexdigest()
         with self.db() as c:
             for s in batch:
-                meta=json.dumps({k:s[k] for k in ('id','name','basis','unit','source_url','license')},sort_keys=True); sid=s['id']; dates=set()
+                meta=json.dumps({k:s[k] for k in ('id','name','basis','unit','source_url','license','market','section') if k in s or k not in ('market','section')},sort_keys=True); sid=s['id']; dates=set()
                 if sid in ids or not s['points'] or not s['source_url'].startswith('https://') or not s['license']: raise ValueError('Invalid series')
                 ids.add(sid)
                 for p in s['points']:

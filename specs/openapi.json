@@ -12,7 +12,7 @@
   "paths": {
     "/api/state": {
       "get": {
-        "summary": "Market series, forecasts, alerts and chronological worker events. Without after: the latest 180 events. With after: events with id greater than after, oldest first, at most 500.",
+        "summary": "Market series, forecasts, alerts and chronological worker events. Without after: the latest 180 events. With after: events with id greater than after, oldest first, at most 500. Each series carries metadata, market, section, summary (latest, previous, change, 12-month range, flag count), forecast and forecast_note, but no points or flags (spec G5 section 5).",
         "responses": {
           "200": {
             "description": "Success"
@@ -178,6 +178,29 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    "/api/series": {
+      "get": {
+        "summary": "One series with all dated points, unusual-move flags, forecast and summary.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The series"
+          },
+          "404": {
+            "description": "Unknown series"
           }
         }
       }

@@ -12,7 +12,7 @@ class APITest(unittest.TestCase):
   self.assertEqual(e.exception.code,403)
  def test_crew(self): self.assertIn(b'The build yard',urlopen(self.url+'/crew').read())
  def test_desk_is_home_ops_room_at_ops_old_workstation_kept(self):
-  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Port workstation',urlopen(self.url+'/workstation').read())
+  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Port workstation',urlopen(self.url+'/workstation').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read())
 class ScheduleTest(unittest.TestCase):
  def test_busy_refresh_is_deferred_not_skipped(self):
   from app import scheduled_refresh

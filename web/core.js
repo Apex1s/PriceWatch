@@ -11,7 +11,8 @@ const PW = (() => {
     return {last,prev,change:prev?last.value-prev.value:null,pct:prev?(last.value-prev.value)/prev.value*100:null,low12:Math.min(...year),high12:Math.max(...year),months12:year.length,flags:Array.isArray(series.flags)?series.flags.length:0,lastFlag:Array.isArray(series.flags)&&series.flags.length?series.flags.at(-1):null};}
   function merge(events,incoming,cap=500){const seen=new Set(events.map(e=>e.id));return ordered(events.concat((incoming||[]).filter(e=>e&&!seen.has(e.id)))).slice(-cap);}
   function target(event,ids){if(!event||event.status!=='handoff')return null;const to=String(event.message||'').split('→').pop().trim().toLowerCase();return ids.includes(to)?to:null;}
+  function signal(series,rule){const last=points(series&&series.points).at(-1)||null,level=rule&&Number.isFinite(rule.level)?rule.level:null;if(level===null)return {last,level,gap:null,state:'none'};if(!last)return {last,level,gap:null,state:'below'};return {last,level,gap:last.value-level,state:last.value>=level?'above':'below'};}
   function link(raw){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
-  return {points,ordered,merge,target,worker,link,age,ageText,palette,summary};
+  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary};
 })();
 if(typeof module!=='undefined') module.exports=PW;

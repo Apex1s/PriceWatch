@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Signals</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="signals.css">
+<script defer src="core.js"></script>
+<script defer src="signals.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Market desk</a>
+      <a href="/signals" aria-current="page">Signals</a>
+      <a href="/ops">Operations</a>
+      <a href="/brief">Brief</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap">Local thresholds · evidence-only answers</p>
+      <h1>Signals</h1>
+      <p>Set a level for each series you watch. PriceWatch records an alert once when the latest official observation is at or above your level, and again only after it has dropped below and crossed back. Everything stays on this computer.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
+  </div>
+
+  <section aria-labelledby="glanceTitle">
+    <div class="head"><h2 id="glanceTitle">Thresholds at a glance</h2><p class="cap">Each series in its own unit, never converted</p></div>
+    <div class="matrix" id="glance"></div>
+  </section>
+
+  <section class="signals">
+    <div>
+      <div class="head"><div><p class="cap" id="ruleCap">Series</p><h2 id="ruleTitle">Set a threshold</h2></div></div>
+      <div class="panel" id="rulePanel">
+        <div id="ruleFacts"></div>
+        <form id="ruleForm">
+          <label for="level">Alert me when the latest observation is at or above <span id="unit"></span></label>
+          <div class="row"><input id="level" type="number" step="any" min="0" required inputmode="decimal" placeholder="Positive level"><button type="submit">Save level</button></div>
+          <p class="hint">Saving a new level replaces the previous one for this series. The check runs now and after every refresh.</p>
+        </form>
+        <p id="ruleMsg" role="status"></p>
+      </div>
+      <div class="head inbox"><div><p class="cap">All series · newest first</p><h2>Alert inbox</h2></div></div>
+      <div class="panel"><ol class="alerts" id="alerts"></ol></div>
+    </div>
+    <div>
+      <div class="head"><div><p class="cap">Bounded to local evidence</p><h2>Series assistant</h2></div></div>
+      <div class="panel ask">
+        <p>Ask about the selected series: its latest value, last change, forecast or source. It answers only from the data on this computer and never gives a cause.</p>
+        <div class="suggest" id="suggest" aria-label="Suggested questions">
+          <button type="button">What is the latest value?</button>
+          <button type="button">What was the last change?</button>
+          <button type="button">What is the forecast?</button>
+          <button type="button">What is the source and basis?</button>
+        </div>
+        <form id="askForm">
+          <label for="question">Your question</label>
+          <textarea id="question" rows="3" maxlength="500" required></textarea>
+          <button type="submit">Ask</button>
+        </form>
+        <div id="answer" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    Alerts compare the latest official observation with your level; they are not trading signals and carry no cause. Source: U.S. Bureau of Labor Statistics, Producer Price Index. Local workstation only.
+  </footer>
+</main>
+</body>
+</html>

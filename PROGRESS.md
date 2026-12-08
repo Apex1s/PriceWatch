@@ -17,12 +17,17 @@
 - A5 `test/restart-persistence`: test proves reopening the store keeps audit records, rules and alerts (PW5).
 - A2 + A3 `fix/ops-honesty`: a failed station keeps showing "Error" after the run stops; the daily refresh waits for a busy run instead of skipping a day (logged as a warning).
 - A8 `feat/source-age`: latest observation shows "source data N months old", separate from refresh time. Checked in the running app. CI now also runs `node --test web/tests.test.js`.
-- Tests: 21 Python, 6 JS, all passing.
+- Merged everything above into `main` (`c108d78`), CI green.
+- Owner decision: backend first; the front end is specified later with the owner. Design principles drafted in `specs/design.md` (golden ratio, field-specific colors).
+- A9 `feat/event-cursor`: `/api/state?after=<id>` returns only newer events (max 500); documented in `specs/openapi.json`.
+- A6 `test/read-latency`: `test_perf.py` on the shipped seed; medians ~7 ms state, ~3 ms audit, ~1 ms brief (target 500 ms).
+- A1 `fix/forecast-reason`: each series has `forecast_note` explaining a missing forecast (gap, too short, duplicate month).
+- Tests: 24 Python, 6 JS, all passing.
 
 ### Next
-1. Owner: merge the stacked branches into `main` in order: `chore/agent-docs` → `chore/graphify` → `chore/spec-audit` → `test/restart-persistence` → `fix/ops-honesty` → `feat/source-age` (the last one contains all of them).
-2. Improve the operations room display (PW3): the visible "agents at work" view.
-3. A9: event cursor (`/api/state?after=<id>`); A6: measure the 500 ms read target; A1: clearer message for two dates in one month.
+1. Owner: merge `fix/forecast-reason` (contains `docs/design-direction`, `feat/event-cursor`, `test/read-latency`) into `main`.
+2. A4 (optional): delete a rule, "at or below" alerts — only if the owner wants them.
+3. Front end: owner writes the spec from `specs/design.md`; then rebuild screens (the UI does not use `after` or `forecast_note` yet).
 
 ### Blocked
 - A7 (flag unusual moves) needs the owner to choose a rule, e.g. change above N× historical forecast error.

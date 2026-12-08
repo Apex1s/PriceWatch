@@ -7,16 +7,16 @@ Status: **Met** · **Partial** · **Gap** · **Untested** (implemented, no test 
 | Item | Status | Evidence | Gap / action |
 |---|---|---|---|
 | PW1 series, basis, history, provenance | Met | `Store.ingest` requires id/name/basis/unit/https source_url/license; rejects nonpositive, nonfinite, duplicate, future dates; UI has "No configured series" / "No observations" states | — |
-| PW2 forecast, walk-forward MAE vs persistence, interval, insufficient history | Met | `analytics_pw.forecast`: persistence vs drift by expanding MAE, holdout `mae` vs `baseline_mae`, p90 error band, `None` under 12 months → "Insufficient history" | A1 (minor) |
+| PW2 forecast, walk-forward MAE vs persistence, interval, insufficient history | Met | `analytics_pw.forecast`: persistence vs drift by expanding MAE, holdout `mae` vs `baseline_mae`, p90 error band, `None` under 12 months → "Insufficient history" | A1 fixed (`forecast_note`) |
 | PW3 operations room: ordered events, handoffs, errors, honest idle | Met (A2, A3 fixed) | `Runtime.work` writes start/handoff/done/error events; `PW.ordered` sorts by id; idle when not running | A2, A3 |
 | PW4 threshold alerts, brief, bounded assistant | Partial | `Store.rule/evaluate` (one alert per upward crossing), `/brief`, `Runtime.answer` keyword-bounded, refuses causes | A4 |
 | PW5 restart keeps audit records and alerts | Met (A5 test) | All state in SQLite (`observations`, `runs`, `events`, `rules`, `alerts`) | A5 |
-| G1 targets: cached reads <500 ms, daily refresh | Untested | `automatic()` refreshes on start, then every 24 h | A6 |
+| G1 targets: cached reads <500 ms, daily refresh | Met (A6 test: ~7 ms) | `automatic()` refreshes on start, then every 24 h | A6 |
 | G2 flag unusual genuine moves | Gap | No flagging anywhere | A7 |
 | G2 quality = coverage/freshness | Partial (A8 source age shown) | No quality or source-age indicator; `asof` is the last run time, not source age | A8 |
 | G2 revisions append, unchanged re-import adds none | Met | `ingest` compares value+meta; `test_revision_preserves_original` | — |
 | G2 reject invalid batch, no gap filling, no averaging | Met | Transaction rolls back (`test_invalid_batch_rolls_back`); forecast uses latest uninterrupted run only | — |
-| G3 browser polls an event cursor | Partial | `/api/state` returns the last 180 events, not "events after id N" | A9 |
+| G3 browser polls an event cursor | Met in API (A9); UI not yet using it | `/api/state` returns the last 180 events, not "events after id N" | A9 |
 
 ## Gaps, smallest first
 - **A1** `_monthly_prices` treats two dates in one month as an error, so the UI says "insufficient history" instead of the real reason. Minor; BLS data is one point per month.

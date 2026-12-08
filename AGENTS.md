@@ -20,7 +20,7 @@ Read this file, `PROGRESS.md` and the relevant file in `specs/` before any work.
 1. Run only the relevant tests (`python -m unittest test_<area> -q`); keep output short. CI runs `python -m unittest discover`.
 2. Commit with a clear message.
 3. Update `PROGRESS.md`: done, next, blocked.
-4. Stop and ask the owner for their current 5-hour and weekly usage. Continue only if both are under 60%. At 60% or more, write a handoff note in `PROGRESS.md` and end.
+4. Check plan usage yourself (5-hour and weekly) when the tool allows; do not ask the owner. Continue while both are under 60%. At 60% or more, write a handoff note in `PROGRESS.md` and end.
 
 ## Never without the owner's approval
 Push, merge to `main`, deploy, publish, or delete anything.

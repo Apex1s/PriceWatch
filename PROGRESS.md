@@ -27,9 +27,9 @@
 - Tests: 28 Python, 6 JS, all passing.
 
 ### Next
-1. Owner: merge `feat/unusual-moves` into `main`.
+1. Done: `feat/unusual-moves` merged (`6f95aa5`).
 2. A4 (optional): delete a rule, "at or below" alerts — only if the owner wants them.
-3. Front end: owner writes the spec from `specs/design.md`; then rebuild screens (the UI does not use `after`, `forecast_note` or `flags` yet).
+3. Front end: draft spec in `specs/design.md` (v0.1, from `specs/inspiration.md`); waiting for owner answers on palette, light/dark, ops-room scene, first screen.
 
 ### Blocked
 - Nothing. Backend spec items are met; front end waits for the owner's spec.

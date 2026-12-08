@@ -9,7 +9,8 @@ This reverses two recorded constraints, which this spec replaces once approved:
 ## 1. Source
 - **World Bank Commodity Price Data (the Pink Sheet), monthly file** `CMO-Historical-Data-Monthly.xlsx`, sheet "Monthly Prices", nominal US dollars, January 1960 to the latest month.
 - The file's address carries a release id that changes (for example `thedocs.worldbank.org/en/doc/<release-id>/related/CMO-Historical-Data-Monthly.xlsx`). The connector reads the link from `https://www.worldbank.org/en/research/commodity-markets` and accepts it only if it is on `thedocs.worldbank.org` and ends with that file name.
-- Allowlist: `www.worldbank.org` (page) and `thedocs.worldbank.org` (file). HTTPS only, no redirects, no retries, 12-second timeout, 1 MB page cap, 8 MB file cap. Standard library only: the `.xlsx` is read with `zipfile` and `xml.etree`.
+- Allowlist: `www.worldbank.org` (page) and `thedocs.worldbank.org` (file). Python on Windows does not see the root that `thedocs.worldbank.org` chains to, so the repo ships one public root, `certs/sslcom-tls-ecc-root-ca-2022.pem` (SSL.com TLS ECC Root CA 2022, SHA-256 `C3:2F:FD:9F:46:F9:36:D1:6C:36:73:99:09:59:43:4B:9A:D6:0A:AF:BB:9E:7C:F3:36:54:F1:44:CC:1B:A1:43`, taken from the Mozilla CA bundle). It is added to the system roots for that host only; verification is never switched off (owner decision 2026-12-08).
+- The official file also holds the World Bank's own "Mismatch Details" check sheet, comparing the release with the previous upload. PriceWatch reads only "Monthly Prices". HTTPS only, no redirects, no retries, 12-second timeout, 1 MB page cap, 8 MB file cap. Standard library only: the `.xlsx` is read with `zipfile` and `xml.etree`.
 - Each refresh keeps the release id, the retrieval time and the SHA-256 of the raw file. That is the vintage fingerprint (G2).
 - The BLS fertilizer PPI series stay as they are. They are a different basis (U.S. producer index, 1982=100) and are never mixed with Pink Sheet prices.
 - No bundled seed of World Bank data until rights are settled (section 2). The first start fetches the file, or shows "no data yet" if it is offline.
@@ -27,12 +28,12 @@ Owner chose **A**. The options were:
 - **B. Wait** for written confirmation from the World Bank before ingesting anything.
 
 ## 3. Markets and series
-Taken from the file's own section headings. 68 price series; the World Bank's "Natural gas index (2010=100)" is excluded because it is an index, not a price. Inventory taken from the annual file's headers; the monthly file is checked on first fetch, and any difference is reported, not guessed.
+Taken from the file's own section headings. **70 price series** in the monthly file of 2 December 2026 (the annual file lacks Rapeseed oil and Sunflower oil); the World Bank's "Natural gas index (2010=100)" is excluded because it is an index, not a price. A header that disappears or changes unit makes the refresh fail loudly; a new header is reported, not ingested.
 
 | Market | Pink Sheet sections | Series (unit as published) |
 |---|---|---|
 | **Energy** (9) | Energy | Crude oil average*, Brent, Dubai, WTI ($/bbl); Coal Australian, South African ($/mt); Natural gas US, Europe; LNG Japan ($/mmbtu) |
-| **Agriculture** (36) | Beverages; Oils and meals; Grains; Other food | Cocoa, Coffee Arabica/Robusta, Tea avg/Colombo/Kolkata/Mombasa ($/kg); Coconut oil, Groundnuts, Fish meal, Groundnut oil, Palm oil, Palm kernel oil, Soybeans, Soybean oil, Soybean meal ($/mt); Barley, Maize, Sorghum, Rice Thai 5%/25%/A.1, Rice Viet Nam 5%, Wheat US SRW/HRW ($/mt); Banana Europe/US, Orange, Beef, Chicken, Lamb, Shrimps Mexican, Sugar EU/US/world ($/kg); Tobacco US import unit value ($/mt) |
+| **Agriculture** (38) | Beverages; Oils and meals; Grains; Other food | Cocoa, Coffee Arabica/Robusta, Tea avg/Colombo/Kolkata/Mombasa ($/kg); Coconut oil, Groundnuts, Fish meal, Groundnut oil, Palm oil, Palm kernel oil, Soybeans, Soybean oil, Soybean meal, Rapeseed oil, Sunflower oil ($/mt); Barley, Maize, Sorghum, Rice Thai 5%/25%/A.1, Rice Viet Nam 5%, Wheat US SRW/HRW ($/mt); Banana Europe/US, Orange, Beef, Chicken, Lamb, Shrimps Mexican, Sugar EU/US/world ($/kg); Tobacco US import unit value ($/mt) |
 | **Metals and minerals** (10) | Metals and minerals; Precious metals | Aluminum, Copper, Lead, Tin, Nickel, Zinc ($/mt); Iron ore cfr spot ($/dmtu); Gold, Platinum, Silver ($/troy oz) |
 | **Fertilizers and other** (13) | Fertilizers; Timber; Other raw materials | Phosphate rock, DAP, TSP, Urea, Potassium chloride ($/mt); Logs Cameroon/Malaysian, Sawnwood Cameroon/Malaysian ($/m³); Plywood (¢/sheet); Cotton A Index, Rubber TSR20, Rubber RSS3 ($/kg) |
 

@@ -32,8 +32,10 @@ class Runtime:
         except Exception as e:
             logging.exception('Pipeline failed');ev(agent,'error',f'{type(e).__name__}: stage failed; inspect local server log');ev('control','error','Run incomplete')
         finally: self.lock.release()
-    def state(self):
-        s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1');return dict(series=self.data,running=self.lock.locked(),events=s.rows('select * from (select * from events order by id desc limit 180) order by id'),alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
+    def state(self,after=None):
+        s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1')
+        ev=s.rows('select * from (select * from events order by id desc limit 180) order by id') if after is None else s.rows('select * from events where id>? order by id limit 500',(after,))
+        return dict(series=self.data,running=self.lock.locked(),events=ev,alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
         if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')
@@ -61,7 +63,10 @@ def make_server(path,port):
         def do_GET(self):
             if not self.allowed():return self.send(403,{'error':'Loopback only'})
             u=urlsplit(self.path); path=u.path
-            if path=='/api/state':return self.send(200,rt.state())
+            if path=='/api/state':
+                after=parse_qs(u.query).get('after',[None])[0]
+                if after is not None and not after.isdigit():return self.send(400,{'error':'after must be a non-negative event id'})
+                return self.send(200,rt.state(None if after is None else int(after)))
             if path=='/api/crew':return self.send(200,crew.snapshot())
             if path=='/api/audit':return self.send(200,{'rows':rt.store.audit(parse_qs(u.query).get('id',[''])[0])})
             if path=='/brief':

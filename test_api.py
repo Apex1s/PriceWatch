@@ -20,3 +20,15 @@ class ScheduleTest(unittest.TestCase):
   rt=RT(); waits=[]
   with self.assertLogs(level='WARNING'): scheduled_refresh(rt,wait=waits.append,retry=60)
   self.assertEqual((rt.tries,waits),(3,[60]))
+class CursorTest(unittest.TestCase):
+ def test_events_after_cursor(self):
+  import json
+  http=make_server(Path(tempfile.mkdtemp())/'c.db',0); self.addCleanup(http.server_close); threading.Thread(target=http.serve_forever,daemon=True).start(); self.addCleanup(http.shutdown)
+  for i in range(3): http.runtime.store.event('r','control','start',f'e{i}')
+  url='http://127.0.0.1:'+str(http.server_port)+'/api/state'
+  get=lambda q='':json.loads(urlopen(url+q).read())['events']
+  first=get()[0]['id']
+  self.assertEqual([e['message'] for e in get(f'?after={first}')],['e1','e2'])
+  self.assertEqual(get('?after=999999'),[])
+  with self.assertRaises(HTTPError) as e: urlopen(url+'?after=-1')
+  self.assertEqual(e.exception.code,400)

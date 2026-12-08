@@ -12,15 +12,30 @@
   "paths": {
     "/api/state": {
       "get": {
-        "summary": "Market series, forecasts, alerts and chronological worker events",
+        "summary": "Market series, forecasts, alerts and chronological worker events. Without after: the latest 180 events. With after: events with id greater than after, oldest first, at most 500.",
         "responses": {
           "200": {
             "description": "Success"
           },
           "403": {
             "description": "Not local origin"
+          },
+          "400": {
+            "description": "after is not a non-negative integer"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "description": "Event cursor: last event id the client has seen",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ]
       }
     },
     "/api/crew": {

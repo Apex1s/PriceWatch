@@ -64,7 +64,7 @@
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('evidence').innerHTML = [
       item('Source', sources.join(' and ')),
-      item('Method', '<a href="/methodology">v1.1 · flags at 3× typical move</a>'),
+      item('Method', '<a href="/methodology">v1.2 · flags at 3× typical % move (60 months)</a>'),
       item('Oldest latest observation', esc(age)),
       item('Last refresh', esc(refreshed) + (state.running ? ' · running…' : '')),
       item('Series', list.length + (tab === 'all' ? '' : ' of ' + state.series.length)),
@@ -111,7 +111,7 @@
     const idx = new Map(p.map((q, i) => [q.date, i]));
     const path = p.map((q, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D8CDB8"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6B5A4A">${fmt(v, 0)}</text>`; }).join('');
-    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(i)}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))}, ${fmt(f.ratio, 1)}× typical (${fmt(f.typical, 1)})</title></circle>`; }).join('');
+    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(i)}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
     const band = fc ? `<rect x="${x(n - 1) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="rgba(107,142,78,.25)" stroke="#6B8E4E"><title>${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(n - 1)}" cy="${y(fc.prediction)}" r="3.5" fill="#6B8E4E"/><line x1="${x(p.length - 1)}" x2="${x(n - 1)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="#6B8E4E" stroke-dasharray="3 3"/>` : '';
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}">
       ${grid}<path d="${path}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${band}${flags}
@@ -153,7 +153,7 @@
     }
     const sum = s.summary || PW.summary(s), fc = s.forecast, link = PW.link(s.source_url);
     $('chart').innerHTML = chart(s);
-    const flags = (s.flags || []).slice(-5).reverse().map(x => `<li>${esc(month(x.date))}: ${esc(signed(x.change, 1))} (${fmt(x.ratio, 1)}× typical ${fmt(x.typical, 1)})</li>`).join('');
+    const flags = (s.flags || []).slice(-5).reverse().map(x => `<li>${esc(month(x.date))}: ${esc(signed(x.change, 1))} (${esc(signed(x.pct, 1))}%, ${fmt(x.ratio, 1)}× typical ${fmt(x.typical, 1)}%)</li>`).join('');
     const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : 'An index level, not a cash price.';
     $('facts').innerHTML = `
       <h3>Latest</h3>

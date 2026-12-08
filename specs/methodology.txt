@@ -1,16 +1,17 @@
-PRICEWATCH | LOCAL REFERENCE SERIES | Method v1.1
+PRICEWATCH | LOCAL REFERENCE SERIES | Method v1.2
 
 What the number means
 Read the exact unit, market and basis next to each series. An index level is not a cash price. We show the original publisher's observations, not proprietary assessments or quotes from traders. No location, grade, freight, currency or unit conversion is implied. One source gets weight 1. A missing source gets no replacement.
 
 What changed and why
-Change is the difference between the last two available observations on that basis. Dates matter. Without independent evidence, there is no causal attribution. No implicit filling, averaging, or trimming. Invalid, nonfinite or nonpositive values reject the import. Large real moves remain visible. No numeric confidence probability is implied by single-source coverage.
+Change is the difference between the last two available observations on that basis. Dates matter. Without independent evidence, there is no causal attribution. No implicit filling, averaging, or trimming. Invalid, nonfinite or nonpositive values are never stored: for BLS they reject the import; for the World Bank Pink Sheet they are rejected one observation at a time and listed in the run's events (spec G5). Large real moves remain visible. No numeric confidence probability is implied by single-source coverage.
 
-Unusual moves (added in v1.1)
+Unusual moves, v1.1 (superseded by v1.2 below on 2026-12-08)
 A month is flagged as an unusual move when its one-month change is more than 3 times the typical monthly error, where the typical error is the mean absolute one-month change over all earlier consecutive months of the same series (the error a "no change" forecast would have made). Only earlier months are used, so a flag never depends on later data. At least 11 earlier monthly changes are required; changes across a gap are not counted. Flags label, never remove or adjust, the observation. No cause is attached.
 
 Method changes
 v1.1 (2026-12-08): added unusual-move flags (3 times typical monthly error), chosen by the owner. Observations, revisions and forecasts are unchanged.
+v1.2 (2026-12-08): unusual moves use the percentage change against the mean absolute percentage change of the 60 earlier months (see below), approved by the owner. Observations, revisions and forecasts are unchanged.
 
 Audit and revisions
 Audit records retain source definition, local first-seen time, run ID and SHA-256 of the normalized input batch. Re-imports of unchanged observations do not generate revisions. These are local observation vintages, NOT the publisher's original publication times. Bundled history was retrieved later; it is not a historical vintage archive. A failed fetch is not a zero price. Consult the source registry before reusing data.
@@ -18,7 +19,7 @@ Audit records retain source definition, local first-seen time, run ID and SHA-25
 Governance
 Local research tool, not intended for contract settlement; no IOSCO compliance claim. Record corrections, rationale, conflicts and proposed method changes before releasing a new version. Do not silently overwrite historical records. Review source rights and complaints handling before public launch.
 
-Unusual moves, v1.2 DRAFT (proposed 2026-12-08; v1.1 above stays in force until the owner approves)
+Unusual moves, v1.2 (in force; approved by the owner 2026-12-08)
 Why: v1.1 measured the typical move in price units over all earlier history. On series that start in 1960 (World Bank Pink Sheet, spec G5) that history includes decades of much lower prices, so the typical move is far too small for today: Brent's typical move came out at 2.3 $/bbl, and 16.7% of all recent months were flagged.
 Rule: a month is flagged when its one-month percentage change is more than 3 times the typical monthly percentage change. Percentage change: (this month / previous month - 1) x 100. Typical change: the mean absolute percentage change over the 60 most recent earlier one-month changes of the same series (fewer if the series is shorter; at least 11 are required). As in v1.1: only earlier months are used, so a flag never depends on later data; changes across a gap are not counted; flags label, never remove or adjust, an observation; no cause is attached. The factor 3 is unchanged (owner's choice in v1.1).
 Each flag records: the change in the series' own unit, the percentage change, the typical percentage change, and the ratio between them.

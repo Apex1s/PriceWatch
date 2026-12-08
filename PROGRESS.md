@@ -52,9 +52,11 @@
   - Checked live on a scratch database: refresh 74 series (release 74e8be41ceb2…, sha256 d7a05495…), Energy tab, Brent detail, signals tabs. Fetch ~2 s, analytics ~4 s for all series.
   - Tests: 40 Python, 14 JS, all passing. Usage at the end: 5-hour 2%, weekly 36%.
 
+- **Method v1.2** (owner approved 2026-12-08), branch `feat/method-v1.2` (from `docs/method-v1.2`, from `feat/market-tabs`): unusual moves = percentage change above 3× the mean absolute percentage change of the 60 earlier months. Flags now carry `pct`; `typical` is in percent. Measured on 74 series: recent months flagged 16.7% → 3.5%; series with 6+ recent flags 20 → 0. Live check: Brent 51 flags in all, 4 recent (moves of 20–46% against a typical 6–7%), and the chart shows the known shocks only. Desk text and method label updated; methodology sentence on rejected values aligned with G5.
+- Tests: 42 Python, 14 JS, all passing.
+
 ### Next
-1. **Owner decision: method v1.2 draft** (`specs/methodology.txt`, branch `docs/method-v1.2`): flag a month when its percentage change is more than 3× the mean absolute percentage change of the 60 earlier months. Measured on 74 series: recent months flagged 16.7% → 3.5%; series with 6+ recent flags 20 → 0. Fertilizer indexes also lose some flags. On approval: change `analytics_pw.unusual_moves`, its tests, the flag text on the desk, and bump the method label to v1.2.
-2. Owner: review the pages, then merge `feat/market-tabs` (contains every branch above).
+1. Owner: review the pages, then merge `feat/method-v1.2` (contains every branch above).
 3. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
 4. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 5. A4 (optional): delete a rule, "at or below" alerts.

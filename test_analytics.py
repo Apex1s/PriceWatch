@@ -106,11 +106,14 @@ class UnusualMoveTests(unittest.TestCase):
         return [{'date': self.month(i), 'value': v} for i, v in enumerate(values)]
 
     def test_flags_large_move_using_only_earlier_months(self):
-        values = [100 + (i % 2) for i in range(13)] + [110, 110.5]  # changes of 1, then +9.x
+        values = [100 + (i % 2) for i in range(13)] + [110, 110.5]  # 12 swings of about 1%, then +10%
         flags = self.flag(self.series(values))
         self.assertEqual([f['date'] for f in flags], [self.month(13)])
-        self.assertAlmostEqual(flags[0]['typical'], 1.0)
-        self.assertGreater(flags[0]['ratio'], 3)
+        f = flags[0]
+        self.assertAlmostEqual(f['change'], 10.0)
+        self.assertAlmostEqual(f['pct'], 10.0)
+        self.assertAlmostEqual(f['typical'], (6 * 1.0 + 6 * 100 / 101) / 12)
+        self.assertAlmostEqual(f['ratio'], 10.0 / f['typical'])
 
     def test_needs_eleven_earlier_changes_and_keeps_data(self):
         pts = self.series([100, 101, 100, 101, 100, 101, 100, 101, 100, 101, 100, 150])
@@ -121,6 +124,21 @@ class UnusualMoveTests(unittest.TestCase):
         values = [100 + (i % 2) for i in range(13)]
         pts = self.series(values) + [{'date': self.month(15), 'value': 200.0}]
         self.assertEqual(self.flag(pts), [])  # 200 follows a gap: no one-month change
+
+    def test_percentage_not_level_decides(self):
+        # A 1% move is ordinary at any price level; a 10% move after 1% swings is unusual.
+        high = [10000 + 100 * (i % 2) for i in range(13)]
+        self.assertEqual(self.flag(self.series(high + [10100])), [])
+        low = [100 + (i % 2) for i in range(13)]
+        self.assertEqual(len(self.flag(self.series(low + [110]))), 1)
+
+    def test_only_the_last_sixty_changes_set_the_typical_move(self):
+        wild = [100 * (1.1 if i % 2 else 1.0) for i in range(101)]     # 100 swings of about 10%
+        calm = [100 * (1.01 if i % 2 else 1.0) for i in range(1, 62)]  # then 61 swings of about 1%
+        pts = self.series(wild + calm + [calm[-1] * 1.05])             # then +5%
+        last = self.month(len(wild) + len(calm))
+        self.assertIn(last, [f['date'] for f in self.flag(pts)])                   # unusual against the last 60 months
+        self.assertNotIn(last, [f['date'] for f in self.flag(pts, window=10**6)])  # not against all history
 
     def test_invalid_input_gives_no_flags(self):
         self.assertEqual(self.flag([{'date': 'bad', 'value': 1}]), [])

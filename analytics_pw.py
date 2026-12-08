@@ -114,13 +114,14 @@ def unavailable_reason(points):
     return 'the result is not representable'
 
 
-def unusual_moves(points, factor=3.0, min_history=11):
-    """Flag months whose one-month change exceeds factor x the typical monthly error.
+def unusual_moves(points, factor=3.0, min_history=11, window=60):
+    """Flag months whose one-month percentage change exceeds factor x the typical percentage change.
 
-    Typical error: mean absolute one-month change over all earlier consecutive
-    months (the persistence forecast's error), so flags use no later data.
-    Changes across gaps are skipped. Flags label observations; nothing is removed.
-    Returns [] for invalid input. See specs/methodology.txt, Method v1.1.
+    Typical: mean absolute percentage change over the `window` most recent earlier
+    one-month changes (at least min_history), so flags use no later data and follow
+    the series' recent volatility. Changes across gaps are skipped. Flags label
+    observations; nothing is removed. Each flag: date, change (series unit), pct,
+    typical (percent), ratio. Returns [] for invalid input. specs/methodology.txt, v1.2.
     """
     try:
         prices = _monthly_prices(points)
@@ -131,11 +132,13 @@ def unusual_moves(points, factor=3.0, min_history=11):
         if m - 1 not in prices:
             continue
         change = prices[m] - prices[m - 1]
-        if len(history) >= min_history:
-            typical = _mae(history)
-            if typical > 0 and abs(change) > factor * typical:
+        pct = change / prices[m - 1] * 100
+        recent = history[-window:]
+        if len(recent) >= min_history:
+            typical = _mae(recent)
+            if typical > 0 and abs(pct) > factor * typical:
                 year, month = divmod(m, 12)
-                flags.append(dict(date=f'{year:04}-{month + 1:02}-01', change=change,
-                                  typical=typical, ratio=abs(change) / typical))
-        history.append(abs(change))
+                flags.append(dict(date=f'{year:04}-{month + 1:02}-01', change=change, pct=pct,
+                                  typical=typical, ratio=abs(pct) / typical))
+        history.append(abs(pct))
     return flags

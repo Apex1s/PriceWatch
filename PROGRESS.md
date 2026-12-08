@@ -54,12 +54,13 @@
 
 - **Method v1.2** (owner approved 2026-12-08), branch `feat/method-v1.2` (from `docs/method-v1.2`, from `feat/market-tabs`): unusual moves = percentage change above 3× the mean absolute percentage change of the 60 earlier months. Flags now carry `pct`; `typical` is in percent. Measured on 74 series: recent months flagged 16.7% → 3.5%; series with 6+ recent flags 20 → 0. Live check: Brent 51 flags in all, 4 recent (moves of 20–46% against a typical 6–7%), and the chart shows the known shocks only. Desk text and method label updated; methodology sentence on rejected values aligned with G5.
 - Tests: 42 Python, 14 JS, all passing.
+- `feat/method-v1.2` merged into `main` (`41b3fde`, owner request); all tests pass on `main`.
+- Knowledge graph refreshed on branch `chore/graph-refresh`: 307 nodes, 558 edges, 16 communities. Old workstation files pruned; World Bank connector, ops room, signals and G5 spec added.
 
 ### Next
-1. Owner: review the pages, then merge `feat/method-v1.2` (contains every branch above).
-2. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
-3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-4. A4 (optional): delete a rule, "at or below" alerts.
+1. Owner: merge `chore/graph-refresh` (graph outputs only). Nothing pushed.
+2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+3. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

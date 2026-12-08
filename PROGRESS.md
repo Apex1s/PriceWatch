@@ -67,8 +67,11 @@
 - `feat/g6-forecast-chart` merged into `main` (`5f28777`).
 - **G6 weekly prices, ranges and freight** on `feat/g6-weekly-ranges`: weekly points kept and shown (latest week, 4-week range, weekly line); low/high drawn as a band; 6 Fertilizer Week freight series on Moroccan routes; forecasts labelled with their issue month. Owner has no ongoing access to Argus or CRU forecasts, so scoring them is dropped. 14 licensed series now. Checked in the browser on a scratch database. Tests: 52 Python, 14 JS.
 
+- `feat/g6-weekly-ranges` merged into `main` (`603641a`). First real refresh with licensed files ran clean (14 licensed series; rejected rows reported).
+- **Operations room v2** on `feat/ops-room-v2`: station captions with the last reported message, run timer, Stage by stage panel (per-station duration bars from event timestamps). Checked live on the running server.
+
 ### Next
-1. Owner: review, then merge `feat/g6-weekly-ranges`.
+1. Owner: review the operations room, then merge `feat/ops-room-v2`.
 2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 3. A4 (optional): delete a rule, "at or below" alerts.
 

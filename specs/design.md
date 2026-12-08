@@ -43,3 +43,9 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 2. Light ground, dark ground, or both with a switch?
 3. ~~Operations room scene~~: Moroccan phosphate route, mine to port, harbour kept (owner, 2026-12-08).
 4. Start with the market desk?
+
+## Operations room v2 (2026-12-08, owner request: "make it better")
+- Each station shows, under its state, the last message it reported in the current run (shortened). Idle stations show nothing.
+- The status strip shows how long the current run has been going.
+- A **Stage by stage** panel under the scene shows the latest run: one bar per station from its first start to its last report, placed on the run's time axis, with its duration and its done or error messages. Colours: working, done, error. Built only from reported events and their timestamps.
+- The scout's job now reads "Collects BLS, World Bank and your licensed files".

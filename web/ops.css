@@ -68,3 +68,20 @@
   .log li { grid-template-columns: 1fr; gap: 0; }
   .legend .aside { margin-left: 0; }
 }
+
+/* v2: what each station last reported, and the latest run stage by stage */
+.st .msg { font: 400 11px var(--sans); text-anchor: middle; fill: var(--ink-soft); }
+.st.error .msg { fill: var(--flag); }
+.stages-wrap { margin: 0 0 var(--s6); }
+.stages-wrap .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--s4); }
+.stages ol { list-style: none; margin: 0; padding: var(--s3) var(--s4); display: grid; gap: var(--s3); }
+.stages li { display: grid; grid-template-columns: 89px 1fr 89px; grid-template-areas: "who bar dur" ". what what"; gap: var(--s1) var(--s3); align-items: center; font-size: 14px; }
+.stages .who { grid-area: who; font: 700 15px var(--serif); }
+.stages .bar { grid-area: bar; position: relative; height: 13px; background: var(--ground-deep); border-radius: 3px; }
+.stages .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--accent); }
+.stages .done .bar i { background: var(--band-line); }
+.stages .error .bar i { background: var(--flag); }
+.stages .idle .bar i { background: #B9AC95; }
+.stages .dur { grid-area: dur; text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.stages .what { grid-area: what; color: var(--ink-soft); font-size: 13px; }
+.stages .error .what { color: var(--flag); }

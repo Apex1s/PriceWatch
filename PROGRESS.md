@@ -13,11 +13,16 @@
 
 - Spec audit on branch `chore/spec-audit`: `specs/audit.md`. PW1, PW2 and core G2 rules met; PW3/PW4 partial; PW5 and performance untested; no move flagging (A7) or source-age display (A8). The graph's spec→code links checked out.
 
+- Usage rule changed: agents read plan usage themselves (AGENTS.md step 4).
+- A5 `test/restart-persistence`: test proves reopening the store keeps audit records, rules and alerts (PW5).
+- A2 + A3 `fix/ops-honesty`: a failed station keeps showing "Error" after the run stops; the daily refresh waits for a busy run instead of skipping a day (logged as a warning).
+- A8 `feat/source-age`: latest observation shows "source data N months old", separate from refresh time. Checked in the running app. CI now also runs `node --test web/tests.test.js`.
+- Tests: 21 Python, 6 JS, all passing.
+
 ### Next
-1. Owner: merge `chore/agent-docs` → `chore/graphify` → `chore/spec-audit` into `main` (stacked; no PR opened yet). Push at the end of each day.
-2. A5: test that reopening the database keeps audit records, rules and alerts (test only).
-3. A2 + A3: stations show the last run's error; log a skipped daily refresh. Then improve the operations room display (PW3).
-4. A8: show source age per series.
+1. Owner: merge the stacked branches into `main` in order: `chore/agent-docs` → `chore/graphify` → `chore/spec-audit` → `test/restart-persistence` → `fix/ops-honesty` → `feat/source-age` (the last one contains all of them).
+2. Improve the operations room display (PW3): the visible "agents at work" view.
+3. A9: event cursor (`/api/state?after=<id>`); A6: measure the 500 ms read target; A1: clearer message for two dates in one month.
 
 ### Blocked
 - A7 (flag unusual moves) needs the owner to choose a rule, e.g. change above N× historical forecast error.

@@ -6,7 +6,7 @@
   const NS = 'http://www.w3.org/2000/svg', Y = 288;
   const STATIONS = [
     {id: 'control', name: 'Control', job: 'Coordinates each run', place: 'Dispatch office · Khouribga', x: 89},
-    {id: 'scout', name: 'Scout', job: 'Collects the official series', place: 'Open pit · Khouribga', x: 262},
+    {id: 'scout', name: 'Scout', job: 'Collects BLS, World Bank and your licensed files', place: 'Open pit · Khouribga', x: 262},
     {id: 'audit', name: 'Audit', job: 'Checks dates, basis and values', place: 'Washing plant · Khouribga', x: 440},
     {id: 'analyst', name: 'Analyst', job: 'Runs walk-forward forecasts', place: 'Processing complex · Jorf Lasfar', x: 655},
     {id: 'signal', name: 'Signal', job: 'Checks local thresholds', place: 'Ship loader · Jorf Lasfar harbour', x: 850},
@@ -33,7 +33,7 @@
   STATIONS.forEach(s => {
     const g = svg('g', {class: 'st unknown', transform: `translate(${s.x} ${Y})`, tabindex: '0', role: 'button', 'aria-pressed': 'false'}, $('stations'));
     svg('circle', {class: 'sel', r: '27'}, g); svg('circle', {class: 'halo', r: '13'}, g); svg('circle', {class: 'dot', r: '13'}, g);
-    svg('text', {class: 'glyph', y: '5'}, g); svg('text', {class: 'name', y: '42'}, g).textContent = s.name; svg('text', {class: 'stat', y: '58'}, g);
+    svg('text', {class: 'glyph', y: '5'}, g); svg('text', {class: 'name', y: '42'}, g).textContent = s.name; svg('text', {class: 'stat', y: '58'}, g); svg('text', {class: 'msg', y: '75'}, g);
     g.addEventListener('click', () => select(s.id));
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.id); } });
     s.node = g;
@@ -52,6 +52,9 @@
       g.setAttribute('aria-label', `${s.name} station, ${LABEL[k]}. Show its events.`);
       g.querySelector('.glyph').textContent = GLYPH[k]; g.querySelector('.stat').textContent = LABEL[k].toUpperCase();
       const last = events.findLast(e => e.agent === s.id);
+      const run = events.at(-1)?.run, now = last && last.run === run && k !== 'idle' && k !== 'unknown' ? last.message : '';
+      g.querySelector('.msg').textContent = now.length > 26 ? now.slice(0, 25) + '…' : now;
+      g.querySelector('.msg').setAttribute('aria-hidden', 'true');
       s.card.className = 'crew ' + k; s.card.setAttribute('aria-pressed', pressed);
       const view = `<i class="k ${k}" aria-hidden="true"></i><span><b>${s.name}</b><small>${s.place}</small></span><span class="chip">${LABEL[k]}</span><span class="last">${s.job}. ${last ? `Last reported: ${esc(last.status)} · ${esc(last.message)} · ${when(last.ts)}` : 'No event reported yet.'}</span>`;
       if (s.card._view !== view) { s.card.innerHTML = view; s.card._view = view; }
@@ -73,7 +76,7 @@
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('strip').innerHTML = [
       item('Coordinator', online ? 'Connected · loopback' : received ? 'Unreachable · showing last report' : 'Connecting…'),
-      item('Pipeline', running ? 'Run in progress' : 'Standing by'),
+      item('Pipeline', running ? 'Run in progress' + (mine.length ? ' · ' + secs(Date.now() - new Date(mine[0].ts).getTime()) : '') : 'Standing by'),
       item('Last run', run ? esc(run) : 'none yet'),
       item('Outcome', !run ? '—' : running ? 'running…' : end ? (end.status === 'error' ? 'stopped with an error' : 'completed') + ' · ' + day(end.ts) : 'no closing event'),
       item('Events held', String(events.length)),
@@ -87,9 +90,29 @@
     $('notice').textContent = text;
   }
 
+  const secs = ms => { const t = Math.max(0, Math.round(ms / 1000)); return t < 60 ? t + ' s' : Math.floor(t / 60) + ' min ' + String(t % 60).padStart(2, '0') + ' s'; };
+  // Stage by stage for the latest run: each station's time from its first start to its last report. Reported events only.
+  function renderStages(st) {
+    const run = events.at(-1)?.run, mine = run ? events.filter(e => e.run === run) : [];
+    if (!mine.length) { $('stages').innerHTML = '<p class="empty">No run recorded yet.</p>'; $('stagesCap').textContent = 'Latest run'; return; }
+    const t = e => new Date(e.ts).getTime(), t0 = t(mine[0]), tEnd = running ? Date.now() : t(mine.at(-1)), total = Math.max(1, tEnd - t0);
+    $('stagesCap').textContent = `Run ${run} · ${running ? 'running for ' : 'took '}${secs(tEnd - t0)}`;
+    const rows = STATIONS.map(s => {
+      const own = mine.filter(e => e.agent === s.id);
+      const k = st[s.id], first = own.find(e => e.status === 'start');
+      if (!first) return `<li class="${k}"><span class="who">${s.name}</span><span class="bar"></span><span class="dur">—</span><span class="what">Not reached in this run.</span></li>`;
+      const lastE = own.at(-1), cls = own.some(e => e.status === 'error') ? 'error' : k === 'start' && running ? 'start' : 'done', stop = k === 'start' && running ? Date.now() : t(lastE);
+      const left = (t(first) - t0) / total * 100, width = Math.max(0.8, (stop - t(first)) / total * 100);
+      const notes = own.filter(e => e.status === 'done' || e.status === 'error').map(e => esc(e.message)).slice(-3).join(' · ');
+      return `<li class="${cls}"><span class="who">${s.name}</span><span class="bar"><i style="left:${left.toFixed(2)}%;width:${Math.min(width, 100 - left).toFixed(2)}%"></i></span><span class="dur">${secs(stop - t(first))}</span><span class="what">${notes || esc(lastE.message)}</span></li>`;
+    });
+    const view = `<ol>${rows.join('')}</ol>`;
+    if ($('stages')._view !== view) { $('stages').innerHTML = view; $('stages')._view = view; }
+  }
+
   function render() {
     const st = statuses();
-    renderStations(st); renderLog(); renderStrip(st);
+    renderStations(st); renderLog(); renderStrip(st); renderStages(st);
     $('run').disabled = !online || running || busy;
     $('run').textContent = busy ? 'Requesting…' : running ? 'Run in progress…' : 'Refresh sources';
   }

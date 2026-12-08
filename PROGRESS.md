@@ -57,9 +57,9 @@
 
 ### Next
 1. Owner: review the pages, then merge `feat/method-v1.2` (contains every branch above).
-3. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
-4. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-5. A4 (optional): delete a rule, "at or below" alerts.
+2. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
+3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+4. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

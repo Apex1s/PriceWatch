@@ -45,6 +45,12 @@ class Runtime:
         elif any(x in text for x in ('price','value','latest','level','source','basis')): ans=f"{s['name']}: {p['value']:g} {s['unit']} on {p['date']}. Basis: {s['basis']}."
         return dict(answer=ans,source_url=s['source_url'])
 
+def scheduled_refresh(rt,wait=time.sleep,retry=60):
+    """Start the daily refresh; if a run is in progress, wait for it instead of skipping a whole day."""
+    if rt.start(): return
+    logging.warning('Daily refresh deferred: another run is in progress')
+    while not rt.start(): wait(retry)
+
 def make_server(path,port):
     rt=Runtime(path)
     class Handler(BaseHTTPRequestHandler):
@@ -93,6 +99,6 @@ def main():
             rt.start(True)
             with rt.lock: pass
         while True:
-            rt.start();time.sleep(86400)
+            scheduled_refresh(rt);time.sleep(86400)
     threading.Thread(target=automatic,daemon=True).start();print(f'PriceWatch: http://127.0.0.1:{srv.server_port}',flush=True);srv.serve_forever()
 if __name__=='__main__':main()

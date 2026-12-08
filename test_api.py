@@ -11,3 +11,12 @@ class APITest(unittest.TestCase):
   with self.assertRaises(HTTPError) as e:urlopen(Request(self.url+'/api/run',data=b'{}',headers={'Origin':'https://example.org','Content-Type':'application/json'}))
   self.assertEqual(e.exception.code,403)
  def test_crew(self): self.assertIn(b'The build yard',urlopen(self.url+'/crew').read())
+class ScheduleTest(unittest.TestCase):
+ def test_busy_refresh_is_deferred_not_skipped(self):
+  from app import scheduled_refresh
+  class RT:
+   def __init__(self): self.tries=0
+   def start(self): self.tries+=1; return self.tries==3
+  rt=RT(); waits=[]
+  with self.assertLogs(level='WARNING'): scheduled_refresh(rt,wait=waits.append,retry=60)
+  self.assertEqual((rt.tries,waits),(3,[60]))

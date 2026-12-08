@@ -1,4 +1,4 @@
-# G5 All commodity markets (DRAFT v0.1 — needs owner approval before any code)
+# G5 All commodity markets (v1.0 — approved by the owner 2026-12-08)
 
 Owner request (2026-12-08): cover every commodity market, not only fertilizers. Owner decisions already taken: official World Bank download (not a hand-edited copy), **monthly** series, all four market groups below.
 
@@ -14,7 +14,7 @@ This reverses two recorded constraints, which this spec replaces once approved:
 - The BLS fertilizer PPI series stay as they are. They are a different basis (U.S. producer index, 1982=100) and are never mixed with Pink Sheet prices.
 - No bundled seed of World Bank data until rights are settled (section 2). The first start fetches the file, or shows "no data yet" if it is offline.
 
-## 2. Rights: UNRESOLVED, owner decision needed
+## 2. Rights: decided 2026-12-08, option A (local, non-commercial)
 What was checked on 2026-12-08 (exact pages):
 - The commodity-markets page shows no license name next to the data links. Under "Using this Data" it links to the dataset terms of use and to the public-licenses page.
 - `https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets` allows "non-commercial uses". Commercial use, derivative works and resale need written consent. Attribution: "The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, Legal."
@@ -22,7 +22,7 @@ What was checked on 2026-12-08 (exact pages):
 - The data catalog has no Pink Sheet entry (searches for "pink sheet" and "commodity price data" return 0 results), so no per-dataset license field was found.
 - Many Pink Sheet series credit third parties as underlying sources (for example Bloomberg Finance L.P., Energy Intelligence Group, Coal Week). `specs/G0-discovery.md` asks for rights approval "per series, including underlying contributors".
 
-Options:
+Owner chose **A**. The options were:
 - **A. Admit for local, single-user, non-commercial use.** Show the World Bank attribution above on every page that shows Pink Sheet data. Record the decision in `sources.md`. Before any team, subscription or redistribution use (the G0 product bet), stop and ask the World Bank in writing.
 - **B. Wait** for written confirmation from the World Bank before ingesting anything.
 

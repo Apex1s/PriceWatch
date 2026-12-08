@@ -112,3 +112,30 @@ def unavailable_reason(points):
     if run < 12:
         return f'only {run} consecutive months end at the latest observation; 12 are needed'
     return 'the result is not representable'
+
+
+def unusual_moves(points, factor=3.0, min_history=11):
+    """Flag months whose one-month change exceeds factor x the typical monthly error.
+
+    Typical error: mean absolute one-month change over all earlier consecutive
+    months (the persistence forecast's error), so flags use no later data.
+    Changes across gaps are skipped. Flags label observations; nothing is removed.
+    Returns [] for invalid input. See specs/methodology.txt, Method v1.1.
+    """
+    try:
+        prices = _monthly_prices(points)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return []
+    flags, history = [], []
+    for m in sorted(prices):
+        if m - 1 not in prices:
+            continue
+        change = prices[m] - prices[m - 1]
+        if len(history) >= min_history:
+            typical = _mae(history)
+            if typical > 0 and abs(change) > factor * typical:
+                year, month = divmod(m, 12)
+                flags.append(dict(date=f'{year:04}-{month + 1:02}-01', change=change,
+                                  typical=typical, ratio=abs(change) / typical))
+        history.append(abs(change))
+    return flags

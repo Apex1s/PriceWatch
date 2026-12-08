@@ -36,7 +36,7 @@
             }
           }
         ],
-        "description": "Each series carries forecast (or null) and forecast_note: a plain-language reason when forecast is null."
+        "description": "Each series carries forecast (or null) and forecast_note: a plain-language reason when forecast is null. Each series also carries flags: unusual moves [{date, change, typical, ratio}] per Method v1.1 (change > 3x mean absolute earlier monthly change)."
       }
     },
     "/api/crew": {

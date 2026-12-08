@@ -94,3 +94,33 @@ class ReasonTests(unittest.TestCase):
         self.assertIn('only 3 consecutive', unavailable_reason(gap))
         same = full + [{'date': '2021-12-15', 'value': 1.0}]
         self.assertEqual(unavailable_reason(same), 'more than one observation in the same month')
+
+
+class UnusualMoveTests(unittest.TestCase):
+    def setUp(self):
+        from analytics_pw import unusual_moves
+        self.flag = unusual_moves
+        self.month = lambda i: f'{2020 + i // 12}-{i % 12 + 1:02}-01'
+
+    def series(self, values):
+        return [{'date': self.month(i), 'value': v} for i, v in enumerate(values)]
+
+    def test_flags_large_move_using_only_earlier_months(self):
+        values = [100 + (i % 2) for i in range(13)] + [110, 110.5]  # changes of 1, then +9.x
+        flags = self.flag(self.series(values))
+        self.assertEqual([f['date'] for f in flags], [self.month(13)])
+        self.assertAlmostEqual(flags[0]['typical'], 1.0)
+        self.assertGreater(flags[0]['ratio'], 3)
+
+    def test_needs_eleven_earlier_changes_and_keeps_data(self):
+        pts = self.series([100, 101, 100, 101, 100, 101, 100, 101, 100, 101, 100, 150])
+        self.assertEqual(self.flag(pts), [])  # only 10 earlier changes
+        self.assertEqual(len(pts), 12)
+
+    def test_gap_changes_not_counted(self):
+        values = [100 + (i % 2) for i in range(13)]
+        pts = self.series(values) + [{'date': self.month(15), 'value': 200.0}]
+        self.assertEqual(self.flag(pts), [])  # 200 follows a gap: no one-month change
+
+    def test_invalid_input_gives_no_flags(self):
+        self.assertEqual(self.flag([{'date': 'bad', 'value': 1}]), [])

@@ -14,8 +14,8 @@ class Runtime:
     def reload(self):
         data=self.store.series()
         if data:
-            from analytics_pw import forecast,unavailable_reason
-            for s in data: s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None
+            from analytics_pw import forecast,unavailable_reason,unusual_moves
+            for s in data: s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
         self.data=data
     def start(self,seed=False):
         if not self.lock.acquire(False): return False

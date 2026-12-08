@@ -35,9 +35,13 @@
 - Checked in the browser on a scratch database: idle, a staged failed run (errors kept on Control and Scout), and a live refresh with an offline stand-in feed (Scout working, then all idle). At phone width the scene is small but the roster carries the text.
 - Tests: 30 Python, 10 JS, all passing. Usage at the end: 5-hour 30%, weekly 32%.
 
+- `feat/signals` (PW4, branched from `feat/ops-room`): new page `/signals` (`web/signals.html|css|js`): thresholds at a glance per series in field colours (latest, level, difference in the series' own unit, at-or-above state, last alert), set a level with the rule stated plainly, alert inbox, evidence-only assistant with suggested questions. `PW.signal()` mirrors the store's at-or-above rule. Desk and operations room link to Signals. Spec added to `specs/design.md` (screen 3).
+- Checked in the browser on a scratch database: saved a level below the latest Phosphates value → alert recorded and shown; assistant answered the forecast question from local evidence.
+- Tests: 30 Python, 11 JS, all passing. Usage at the end: 5-hour 36%, weekly 33%.
+
 ### Next
-1. Owner: review the operations room at http://127.0.0.1:8765/ops and merge `feat/ops-room`.
-2. Signals page (thresholds, alerts, assistant) in the desk's design; then the old workstation (`/workstation`: `index.html`, `app.js`, `port.js`, `style.css`) can be removed, with the owner's OK.
+1. Owner: review http://127.0.0.1:8765/ops and http://127.0.0.1:8765/signals, then merge `feat/ops-room` and `feat/signals` (signals contains ops-room).
+2. With the owner's OK: remove the old workstation (`/workstation`: `web/index.html`, `app.js`, `port.js`, `style.css`); nothing else uses it now.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 4. Refresh the knowledge graph (`/graphify . --update`) for the new web files.
 5. A4 (optional): delete a rule, "at or below" alerts.

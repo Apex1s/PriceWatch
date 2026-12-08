@@ -30,9 +30,14 @@
 - `feat/market-desk`: new home page `/` (`web/desk.html|css|js`): evidence strip, pulse cards per series in field colours, series detail (61.8/38.2) with flags and forecast band, side-by-side matrix, audit. Uses `after`, `forecast_note`, `flags`. Old workstation kept at `/ops`. Checked in the browser at 1280 px. Light ground chosen by default.
 - Tests: 29 Python, 8 JS, all passing.
 
+- Market desk merged into `main` (`a0b960b`).
+- `feat/ops-room` (PW3): new operations room at `/ops` (`web/ops.html|css|js`). Owner chose the scene: Moroccan phosphate route, Khouribga mine → Jorf Lasfar harbour. Five stations (control: dispatch office, scout: open pit, audit: washing plant, analyst: processing complex, signal: ship loader). States come only from `/api/state?after=<id>` events; errors stay on their station after the run; idle stations do not move; a granule moves only for a reported handoff. Spec recorded in `specs/design.md`. Old workstation moved to `/workstation`; it still holds thresholds and the assistant (PW4).
+- Checked in the browser on a scratch database: idle, a staged failed run (errors kept on Control and Scout), and a live refresh with an offline stand-in feed (Scout working, then all idle). At phone width the scene is small but the roster carries the text.
+- Tests: 30 Python, 10 JS, all passing. Usage at the end: 5-hour 30%, weekly 32%.
+
 ### Next
-1. Owner: review the desk at http://127.0.0.1:8765/ and merge `feat/market-desk` (contains `docs/frontend-spec`).
-2. Operations room redesign in the same system (scene: harbor or Moroccan phosphate setting — owner to choose); then retire `/ops` old styles.
+1. Owner: review the operations room at http://127.0.0.1:8765/ops and merge `feat/ops-room`.
+2. Signals page (thresholds, alerts, assistant) in the desk's design; then the old workstation (`/workstation`: `index.html`, `app.js`, `port.js`, `style.css`) can be removed, with the owner's OK.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 4. Refresh the knowledge graph (`/graphify . --update`) for the new web files.
 5. A4 (optional): delete a rule, "at or below" alerts.

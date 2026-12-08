@@ -30,12 +30,36 @@
 - `feat/market-desk`: new home page `/` (`web/desk.html|css|js`): evidence strip, pulse cards per series in field colours, series detail (61.8/38.2) with flags and forecast band, side-by-side matrix, audit. Uses `after`, `forecast_note`, `flags`. Old workstation kept at `/ops`. Checked in the browser at 1280 px. Light ground chosen by default.
 - Tests: 29 Python, 8 JS, all passing.
 
+- Market desk merged into `main` (`a0b960b`).
+- `feat/ops-room` (PW3): new operations room at `/ops` (`web/ops.html|css|js`). Owner chose the scene: Moroccan phosphate route, Khouribga mine → Jorf Lasfar harbour. Five stations (control: dispatch office, scout: open pit, audit: washing plant, analyst: processing complex, signal: ship loader). States come only from `/api/state?after=<id>` events; errors stay on their station after the run; idle stations do not move; a granule moves only for a reported handoff. Spec recorded in `specs/design.md`. Old workstation moved to `/workstation`; it still holds thresholds and the assistant (PW4).
+- Checked in the browser on a scratch database: idle, a staged failed run (errors kept on Control and Scout), and a live refresh with an offline stand-in feed (Scout working, then all idle). At phone width the scene is small but the roster carries the text.
+- Tests: 30 Python, 10 JS, all passing. Usage at the end: 5-hour 30%, weekly 32%.
+
+- `feat/signals` (PW4, branched from `feat/ops-room`): new page `/signals` (`web/signals.html|css|js`): thresholds at a glance per series in field colours (latest, level, difference in the series' own unit, at-or-above state, last alert), set a level with the rule stated plainly, alert inbox, evidence-only assistant with suggested questions. `PW.signal()` mirrors the store's at-or-above rule. Desk and operations room link to Signals. Spec added to `specs/design.md` (screen 3).
+- Checked in the browser on a scratch database: saved a level below the latest Phosphates value → alert recorded and shown; assistant answered the forecast question from local evidence.
+- Tests: 30 Python, 11 JS, all passing. Usage at the end: 5-hour 36%, weekly 33%.
+
+- `chore/retire-workstation` (from `feat/signals`, owner approved): removed `web/index.html`, `app.js`, `port.js`, `style.css` and the `/workstation` route; `/workstation` returns 404 (tested). All pages and assets checked on the running app.
+- Tests: 30 Python, 11 JS, all passing. Usage at the end: 5-hour 37%, weekly 33%.
+
+- **G5 all commodity markets** (owner request, spec `specs/G5-commodity-markets.md`, approved 2026-12-08). Branch chain: `docs/commodity-markets` → `feat/worldbank-connector` → `feat/markets-api` → `feat/market-tabs` (each from the previous; `feat/market-tabs` holds everything, including ops room, signals and workstation removal).
+  - Owner decisions: official World Bank download, monthly file, all four markets; rights option A (local, single-user, non-commercial, World Bank attribution on every page, written consent before any team/commercial use; recorded in `sources.md`); ship the public SSL.com TLS ECC Root CA 2022 for `thedocs.worldbank.org` only (Python on Windows lacks it; verification stays on).
+  - Correction: the owner's annual workbook was not tampered with; the official file itself carries the World Bank's own "Mismatch Details" check sheet.
+  - `worldbank.py` + `test_worldbank.py`: link read from the commodity-markets page, allowlisted hosts, no redirects, size caps, stdlib xlsx reader; #VALUE! and non-positive cells rejected one by one and reported (Rice Thai 25% 2008-02..06); new headers reported, not ingested.
+  - `markets-worldbank.json`: 70 series (energy 9, agriculture 38, metals 10, fertilizers and other 13), built by four market agents in parallel from the World Bank's own descriptions and sources; plywood unit is "cents/sheet" as published.
+  - API: refresh loads BLS + World Bank; `/api/state` light (summary, no points; ~110 KB with 74 series); `/api/series?id=` full history. Store metadata gains market/section (BLS unchanged, no false revisions).
+  - Desk and signals: market tabs, section groups, palettes, stale chip, on-demand history, World Bank attribution. Fertilizers first.
+  - Checked live on a scratch database: refresh 74 series (release 74e8be41ceb2…, sha256 d7a05495…), Energy tab, Brent detail, signals tabs. Fetch ~2 s, analytics ~4 s for all series.
+  - Tests: 40 Python, 14 JS, all passing. Usage at the end: 5-hour 2%, weekly 36%.
+
+- **Method v1.2** (owner approved 2026-12-08), branch `feat/method-v1.2` (from `docs/method-v1.2`, from `feat/market-tabs`): unusual moves = percentage change above 3× the mean absolute percentage change of the 60 earlier months. Flags now carry `pct`; `typical` is in percent. Measured on 74 series: recent months flagged 16.7% → 3.5%; series with 6+ recent flags 20 → 0. Live check: Brent 51 flags in all, 4 recent (moves of 20–46% against a typical 6–7%), and the chart shows the known shocks only. Desk text and method label updated; methodology sentence on rejected values aligned with G5.
+- Tests: 42 Python, 14 JS, all passing.
+
 ### Next
-1. Owner: review the desk at http://127.0.0.1:8765/ and merge `feat/market-desk` (contains `docs/frontend-spec`).
-2. Operations room redesign in the same system (scene: harbor or Moroccan phosphate setting — owner to choose); then retire `/ops` old styles.
+1. Owner: review the pages, then merge `feat/method-v1.2` (contains every branch above).
+2. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-4. Refresh the knowledge graph (`/graphify . --update`) for the new web files.
-5. A4 (optional): delete a rule, "at or below" alerts.
+4. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

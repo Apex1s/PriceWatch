@@ -31,8 +31,9 @@ Price up is not shown as "good" or "bad": the buyer and the seller read it diffe
    - Market pulse: one card per series, evidence-only one-liner (latest, 1-month change, flag, forecast range or `forecast_note`).
    - Series matrix: series as columns; rows = latest, change, 12-month range, unusual moves, forecast + interval, data age, basis.
    - Series detail (61.8% chart / 38.2% facts): history with flags marked on the line, forecast band, "what this number is / is not", audit link.
-2. **Operations room**: live worker stations from the event cursor (`after`); errors stay on their station; idle looks idle. Scene theme to be decided (harbor vs. phosphate mine / port of Jorf Lasfar).
-3. **Brief, guide, FAQ, sources**: weekly brief, "how to read a reference index", FAQ, full citations.
+2. **Operations room** (`/ops`, owner chose the scene 2026-12-08): the phosphate route from the Khouribga mine to the harbour at Jorf Lasfar, illustrated in SVG (987 × 377, φ²). Five stations on the route: control (dispatch office), scout (open pit), audit (washing plant), analyst (processing complex), signal (ship loader). States only from reported events via the cursor (`after`): start, handoff, done, error. Errors stay on their station after the run; idle looks idle (no motion). A granule moves along the lane only for a reported handoff, to the station the event names; no motion under reduced-motion. Event log 61.8% / station roster 38.2%.
+3. **Signals** (`/signals`, PW4): thresholds at a glance (one row per series in its field colour: latest, saved level, difference in the series' own unit, at-or-above state); set a level for the selected series (61.8%) with the rule stated plainly: an alert is recorded once when the latest observation is at or above the level; alert inbox, newest first. Evidence-only assistant (38.2%) with suggested questions; it names no causes. Replaced the old workstation, removed 2026-12-08 with the owner's OK.
+4. **Brief, guide, FAQ, sources**: weekly brief, "how to read a reference index", FAQ, full citations.
 
 ## 4. Behaviour rules (from specs G1–G2)
 No causes unless sourced. No averaging across series. No currency or unit conversion. Flags label, never hide. Every number shows its date. Local only.
@@ -40,5 +41,5 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 ## Open questions for the owner
 1. Approve or change the palette (section 2).
 2. Light ground, dark ground, or both with a switch?
-3. Operations room scene: keep harbor, or a Moroccan phosphate setting?
+3. ~~Operations room scene~~: Moroccan phosphate route, mine to port, harbour kept (owner, 2026-12-08).
 4. Start with the market desk?

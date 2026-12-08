@@ -11,8 +11,25 @@ class APITest(unittest.TestCase):
   with self.assertRaises(HTTPError) as e:urlopen(Request(self.url+'/api/run',data=b'{}',headers={'Origin':'https://example.org','Content-Type':'application/json'}))
   self.assertEqual(e.exception.code,403)
  def test_crew(self): self.assertIn(b'The build yard',urlopen(self.url+'/crew').read())
- def test_desk_is_home_and_workstation_moves_to_ops(self):
-  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Port workstation',urlopen(self.url+'/ops').read())
+ def test_desk_is_home_with_ops_and_signals_pages(self):
+  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read())
+  with self.assertRaises(HTTPError) as gone: urlopen(self.url+'/workstation')
+  self.assertEqual(gone.exception.code,404)
+ def test_state_is_light_and_series_has_history(self):
+  import json
+  rt=self.http.runtime
+  wb={'id':'WB.urea','name':'World Bank: Urea','unit':'$/mt','basis':'Urea, bulk.','source_url':'https://thedocs.worldbank.org/x','license':'Non-commercial.','market':'fertilizers-other','section':'Fertilizers',
+      'points':[{'date':f'2025-{m:02}-01','value':300.0+m} for m in range(1,13)]}
+  bls={'id':'WPU0652','name':'U.S. PPI: Fertilizer materials','unit':'Index','basis':'b','source_url':'https://api.bls.gov/x','license':'Public domain.','points':[{'date':'2025-12-01','value':400.0}]}
+  rt.store.ingest([wb,bls],'r1');rt.reload()
+  st=json.loads(urlopen(self.url+'/api/state').read())
+  self.assertTrue(all('points' not in x and 'flags' not in x for x in st['series']))
+  urea=next(x for x in st['series'] if x['id']=='WB.urea');ppi=next(x for x in st['series'] if x['id']=='WPU0652')
+  self.assertEqual((urea['market'],urea['section'],urea['summary']['last']['value'],urea['summary']['change']),('fertilizers-other','Fertilizers',312.0,1.0))
+  self.assertEqual((ppi['market'],ppi['summary']['prev']),('fertilizers-other',None))
+  full=json.loads(urlopen(self.url+'/api/series?id=WB.urea').read());self.assertEqual(len(full['points']),12);self.assertIn('flags',full)
+  with self.assertRaises(HTTPError) as e:urlopen(self.url+'/api/series?id=nope')
+  self.assertEqual(e.exception.code,404)
 class ScheduleTest(unittest.TestCase):
  def test_busy_refresh_is_deferred_not_skipped(self):
   from app import scheduled_refresh

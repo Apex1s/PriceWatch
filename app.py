@@ -10,13 +10,15 @@ ROOT=Path(__file__).resolve().parent
 
 class Runtime:
     def __init__(self,path):
-        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.reload()
+        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.reload()
     def reload(self):
         data=self.store.series()
         if data:
             from analytics_pw import forecast,unavailable_reason,unusual_moves
-            for s in data: s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
-        self.data=data
+            for s in data:
+                s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
+                s.setdefault('market','fertilizers-other'); s.setdefault('section','U.S. producer price indexes (BLS)'); s['summary']=summary(s)
+        self.data=data; self.light=[{k:v for k,v in s.items() if k not in ('points','flags')} for s in data]
     def start(self,seed=False):
         if not self.lock.acquire(False): return False
         threading.Thread(target=self.work,args=(seed,),daemon=True).start(); return True
@@ -24,18 +26,23 @@ class Runtime:
         run=('seed-' if seed else 'refresh-')+uuid.uuid4().hex[:12]; agent='control'; ev=lambda a,s,m:self.store.event(run,a,s,m)
         try:
             ev(agent,'start','Opening local snapshot' if seed else 'Starting source refresh'); ev(agent,'handoff','Dispatch → scout'); agent='scout'; ev(agent,'start','Reading bundled source snapshot' if seed else 'Fetching official series')
+            report=None
             if seed: batch=json.loads((ROOT/'data/seed.json').read_text(encoding='utf-8-sig'))
             else:
-                import feeds
+                import feeds,worldbank
                 batch=feeds.load()
-            ev(agent,'done',f'{len(batch)} series received');ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run);ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')
+                wb,report=worldbank.load(); batch=batch+wb
+            ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)} BLS + {len(wb)} World Bank series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
+            if report and (report['rejected'] or report['error_cells']): ev(agent,'done','Rejected, not filled: '+'; '.join(f"{k} {', '.join(v)}" for k,v in report['rejected'].items())+('; error cells: '+', '.join(f'{k} ×{n}' for k,n in report['error_cells'].items()) if report['error_cells'] else ''))
+            if report and report['new_headers']: ev(agent,'done','New World Bank headers not ingested (review first): '+', '.join(report['new_headers']))
+            ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')
         except Exception as e:
             logging.exception('Pipeline failed');ev(agent,'error',f'{type(e).__name__}: stage failed; inspect local server log');ev('control','error','Run incomplete')
         finally: self.lock.release()
     def state(self,after=None):
         s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1')
         ev=s.rows('select * from (select * from events order by id desc limit 180) order by id') if after is None else s.rows('select * from events where id>? order by id limit 500',(after,))
-        return dict(series=self.data,running=self.lock.locked(),events=ev,alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
+        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
         if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')
@@ -46,6 +53,14 @@ class Runtime:
             prev=s['points'][-2];ans=f"From {prev['date']} to {p['date']}, change was {p['value']-prev['value']:+.2f} {s['unit']}."
         elif any(x in text for x in ('price','value','latest','level','source','basis')): ans=f"{s['name']}: {p['value']:g} {s['unit']} on {p['date']}. Basis: {s['basis']}."
         return dict(answer=ans,source_url=s['source_url'])
+
+def summary(s):
+    """Latest, previous, change, 12-month range and flags: the card and matrix facts, without sending every point."""
+    p=s['points']
+    if not p: return None
+    last=p[-1]; prev=p[-2] if len(p)>1 else None; year=[x['value'] for x in p[-12:]]
+    return dict(last=last,prev=prev,change=last['value']-prev['value'] if prev else None,pct=(last['value']-prev['value'])/prev['value']*100 if prev else None,
+                low12=min(year),high12=max(year),months12=len(year),flags=len(s['flags']),lastFlag=s['flags'][-1] if s['flags'] else None)
 
 def scheduled_refresh(rt,wait=time.sleep,retry=60):
     """Start the daily refresh; if a run is in progress, wait for it instead of skipping a whole day."""
@@ -67,6 +82,9 @@ def make_server(path,port):
                 after=parse_qs(u.query).get('after',[None])[0]
                 if after is not None and not after.isdigit():return self.send(400,{'error':'after must be a non-negative event id'})
                 return self.send(200,rt.state(None if after is None else int(after)))
+            if path=='/api/series':
+                s=next((s for s in rt.data if s['id']==parse_qs(u.query).get('id',[''])[0]),None)
+                return self.send(200,s) if s else self.send(404,{'error':'Unknown series'})
             if path=='/api/crew':return self.send(200,crew.snapshot())
             if path=='/api/audit':return self.send(200,{'rows':rt.store.audit(parse_qs(u.query).get('id',[''])[0])})
             if path=='/brief':
@@ -74,9 +92,9 @@ def make_server(path,port):
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}",s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
-            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/index.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:
-                base=(ROOT/'web').resolve(); f=(base/('index.html' if path=='/' else path.lstrip('/'))).resolve();
+                base=(ROOT/'web').resolve(); f=(base/path.lstrip('/')).resolve();
                 if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})
             if not f.is_file():return self.send(404,{'error':'Not found'})
             return self.send(200,f.read_bytes(),mimetypes.guess_type(f.name)[0] or 'application/octet-stream')

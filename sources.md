@@ -9,7 +9,11 @@ Source: **U.S. Bureau of Labor Statistics (BLS), Producer Price Index by Commodi
 | WPU065201 | Nitrogenates | 461.523 |
 | WPU065202 | Phosphates | 387.613 |
 
-Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together. Pink Sheet data, third-party benchmarks and price-reporting-agency assessments are excluded.
+Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together. Price-reporting-agency assessments stay excluded.
+
+# World Bank Pink Sheet (all commodity markets, spec G5)
+
+Owner decision 2026-12-08 (option A): the monthly World Bank Commodity Price Data (the Pink Sheet) is admitted for this **local, single-user, non-commercial** workstation only. The World Bank's [terms of use for datasets](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets) allow non-commercial use; commercial use, derivative works and resale need written consent. No per-dataset license entry was found in the World Bank data catalog, and many series credit third parties (for example Bloomberg Finance L.P.). Every page that shows Pink Sheet data carries: *The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, Legal.* **Before any team, subscription or redistribution use, stop and ask the World Bank in writing.** No World Bank data is bundled in the repository. Series, connector and checks: `specs/G5-commodity-markets.md`.
 
 ## Reuse and attribution
 

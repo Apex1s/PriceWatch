@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Operations room</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="ops.css">
+<script defer src="core.js"></script>
+<script defer src="ops.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Market desk</a>
+      <a href="/signals">Signals</a>
+      <a href="/ops" aria-current="page">Operations</a>
+      <a href="/brief">Brief</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+    <button id="run" type="button" disabled>Refresh sources</button>
+  </div>
+</header>
+
+<div class="evidence" aria-label="Coordinator status">
+  <div class="wrap" id="strip"><span class="empty">Connecting to the local coordinator…</span></div>
+</div>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap">Pipeline · reported events only</p>
+      <h1>Operations room</h1>
+      <p>From the Khouribga mine to the harbour at Jorf Lasfar: each station lights up only when the coordinator reports a real event (start, handoff, done or error). Between runs every station is idle. A station that failed keeps its error until the next run.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Waiting for the first report from the coordinator.</p>
+  </div>
+
+  <div class="panel scene">
+    <svg viewBox="0 0 987 377" role="img" aria-labelledby="sceneTitle sceneDesc">
+      <title id="sceneTitle">Phosphate route from Khouribga to Jorf Lasfar</title>
+      <desc id="sceneDesc">Illustrated route with five pipeline stations: control at the dispatch office, scout at the open pit, audit at the washing plant, analyst at the processing complex and signal at the ship loader. The station roster below lists each station's reported status in text.</desc>
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8F4EB"/><stop offset="1" stop-color="#EFE3CB"/></linearGradient>
+        <pattern id="ore" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#8A6A3B" opacity=".4"/><circle cx="6" cy="6" r=".8" fill="#3B2A1E" opacity=".2"/></pattern>
+      </defs>
+      <g class="scenery" aria-hidden="true">
+        <rect width="987" height="377" fill="url(#sky)"/>
+        <circle cx="610" cy="89" r="34" fill="#EDDAAE"/>
+        <path d="M0 206C120 182 210 194 320 187S520 201 610 197S760 207 880 216V377H0Z" fill="#E6D5B2"/>
+        <path d="M0 238C200 229 420 242 600 236S770 240 880 246V377H0Z" fill="#EBE0C9"/>
+        <path d="M0 238C200 229 420 242 600 236S770 240 880 246V377H0Z" fill="url(#ore)" opacity=".5"/>
+
+        <text class="region" x="34" y="130">KHOURIBGA · PHOSPHATE PLATEAU</text>
+        <text class="region" x="590" y="130">JORF LASFAR · PLANT AND HARBOUR</text>
+
+        <!-- Dispatch office -->
+        <path d="M60 228h58v28H60z" fill="#FBF8F1" stroke="#8A6A3B" stroke-width="1.5"/>
+        <path d="M55 228l34-13 34 13z" fill="#C9A66B"/>
+        <path d="M70 236h8v8h-8zm15 0h8v8h-8zm15 0h8v8h-8z" fill="#D8CDB8"/>
+        <path d="M108 215V187" stroke="#3B2A1E" stroke-width="1.5"/>
+        <path d="M108 187l13 5-13 5z" fill="#B5523B"/>
+
+        <!-- Open pit with terraces and dragline -->
+        <path d="M180 240H346L331 250H195Z" fill="#D7BB86"/>
+        <path d="M195 250H331L317 259H209Z" fill="#C9A66B"/>
+        <path d="M209 259H317L303 267H223Z" fill="#A8834D"/>
+        <path d="M223 267H303L292 272H234Z" fill="#8A6A3B"/>
+        <path d="M296 223h24v13h-24z" fill="#3B2A1E"/>
+        <path d="M300 236h17v4h-17z" fill="#6B5A4A"/>
+        <path d="M308 223L367 176" stroke="#3B2A1E" stroke-width="3"/>
+        <path d="M367 176L350 244" stroke="#6B5A4A" stroke-width="1"/>
+        <path d="M344 244h12l-2 6h-8z" fill="#3B2A1E"/>
+
+        <!-- Washing and drying plant -->
+        <path d="M351 236L405 214" stroke="#6B5A4A" stroke-width="3"/>
+        <path d="M405 208h72v42h-72z" fill="#FBF8F1" stroke="#8A6A3B" stroke-width="1.5"/>
+        <path d="M405 208l12-10v10l12-10v10l12-10v10l12-10v10l12-10v10l12-10v10z" fill="#C9A66B"/>
+        <path d="M415 220h52v4h-52z" fill="#D8CDB8"/>
+        <path d="M483 250l24-28 24 28z" fill="#C9A66B"/>
+        <path d="M483 250l24-28 24 28z" fill="url(#ore)"/>
+
+        <!-- Slurry pipeline: distance compressed -->
+        <text class="tag" x="548" y="273" text-anchor="middle">SLURRY PIPELINE</text>
+        <path d="M541 280l-6 16m18-16l-6 16" stroke="#6B5A4A" stroke-width="1.5"/>
+
+        <!-- Processing complex: storage domes, stacks, tanks -->
+        <path d="M598 250a27 27 0 0 1 54 0z" fill="#FBF8F1" stroke="#8A6A3B" stroke-width="1.5"/>
+        <path d="M642 250a22 22 0 0 1 44 0z" fill="#F2EADA" stroke="#8A6A3B" stroke-width="1.5"/>
+        <path d="M697 172h8v78h-8zm16 16h7v62h-7z" fill="#D8CDB8"/>
+        <path d="M697 172h8v8h-8zm16 16h7v7h-7z" fill="#B5523B"/>
+        <circle cx="704" cy="160" r="7" fill="#E7DFD0"/><circle cx="713" cy="149" r="9" fill="#EDE7DC"/>
+        <path d="M728 226h28v24h-28z" fill="#FBF8F1" stroke="#8A6A3B" stroke-width="1.5"/>
+        <path d="M728 234h28" stroke="#D8CDB8" stroke-width="2"/>
+
+        <!-- Harbour: quay, ship loader, bulk carrier, Atlantic -->
+        <path d="M880 246C910 244 950 241 987 240V377H880Z" fill="#C9D6DB"/>
+        <path d="M898 300h40M942 288h34M914 330h52M902 356h30M950 352h26" stroke="#DDE6EA" stroke-width="2" stroke-linecap="round"/>
+        <path d="M876 246h8v131h-8z" fill="#8A6A3B"/>
+        <path d="M806 250h78v6h-78z" fill="#D8CDB8"/>
+        <path d="M818 250V198M842 250V198" stroke="#3B2A1E" stroke-width="3"/>
+        <path d="M810 198h120" stroke="#3B2A1E" stroke-width="4"/>
+        <path d="M918 198v28" stroke="#6B5A4A" stroke-width="2"/>
+        <path d="M913 226h10l-3 8h-4z" fill="#3B2A1E"/>
+        <path d="M888 236h99l-6 22h-88z" fill="#3B2A1E"/>
+        <path d="M900 230h22v6h-22zm28 0h22v6h-22z" fill="#C9A66B"/>
+        <path d="M957 208h18v28h-18z" fill="#FBF8F1" stroke="#3B2A1E" stroke-width="1.5"/>
+        <path d="M960 214h12v3h-12z" fill="#6E8FA3"/>
+        <text class="sea" x="934" y="322" text-anchor="middle">Atlantic</text>
+      </g>
+
+      <!-- Handoff lane: drawn between stations; only reported handoffs move along it -->
+      <path class="pipe" d="M89 288H850"/>
+      <path class="lane" d="M89 288H850"/>
+      <circle id="granule" r="7" cy="288" cx="89" visibility="hidden"/>
+      <g id="stations"></g>
+    </svg>
+    <div class="legend" aria-hidden="true">
+      <span><i class="k idle"></i>Idle</span>
+      <span><i class="k start"></i>Working</span>
+      <span><i class="k handoff"></i>Handing off</span>
+      <span><i class="k done"></i>Done (this run)</span>
+      <span><i class="k error"></i>Error (kept until next run)</span>
+      <span class="aside">Scenery is illustration; only station states come from reported events.</span>
+    </div>
+  </div>
+
+  <section class="room">
+    <div>
+      <div class="head"><div><p class="cap" id="logCap">All stations</p><h2>Event log</h2></div><button id="all" type="button" hidden>Show all stations</button></div>
+      <div class="panel"><ol class="log" id="log"><li class="empty">No events received yet.</li></ol></div>
+    </div>
+    <div>
+      <div class="head"><div><p class="cap">Five stations</p><h2>Station roster</h2></div></div>
+      <div class="roster" id="roster"></div>
+    </div>
+  </section>
+
+  <footer>
+    Events come from <code>/api/state?after=&lt;id&gt;</code>; no prompts, arguments or results are shown. Thresholds, alerts and the series assistant are on <a href="/signals">Signals</a>. Engineering activity: <a href="/crew">build yard</a>. Local workstation only.
+  </footer>
+</main>
+</body>
+</html>

@@ -26,10 +26,16 @@
 - A7 `feat/unusual-moves`: owner chose "change above 3× typical monthly error". Method v1.1 in `specs/methodology.txt`; `analytics_pw.unusual_moves`; each series in `/api/state` carries `flags`. On the seed: 10–16 flags per series, mostly the 2021–22 spike.
 - Tests: 28 Python, 6 JS, all passing.
 
+- Front-end spec v0.1 (`specs/design.md`, from `specs/inspiration.md`): owner approved the palette and "market desk first".
+- `feat/market-desk`: new home page `/` (`web/desk.html|css|js`): evidence strip, pulse cards per series in field colours, series detail (61.8/38.2) with flags and forecast band, side-by-side matrix, audit. Uses `after`, `forecast_note`, `flags`. Old workstation kept at `/ops`. Checked in the browser at 1280 px. Light ground chosen by default.
+- Tests: 29 Python, 8 JS, all passing.
+
 ### Next
-1. Done: `feat/unusual-moves` merged (`6f95aa5`).
-2. A4 (optional): delete a rule, "at or below" alerts — only if the owner wants them.
-3. Front end: draft spec in `specs/design.md` (v0.1, from `specs/inspiration.md`); waiting for owner answers on palette, light/dark, ops-room scene, first screen.
+1. Owner: review the desk at http://127.0.0.1:8765/ and merge `feat/market-desk` (contains `docs/frontend-spec`).
+2. Operations room redesign in the same system (scene: harbor or Moroccan phosphate setting — owner to choose); then retire `/ops` old styles.
+3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+4. Refresh the knowledge graph (`/graphify . --update`) for the new web files.
+5. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
-- Nothing. Backend spec items are met; front end waits for the owner's spec.
+- Nothing.

@@ -101,23 +101,40 @@
     }).join('');
   }
 
+  const OUTLOOK_INK = ['#3F5E73', '#7A4E8C', '#8A6A3B', '#4F5A20'];
+  const mno = iso => { const [y, m] = iso.split('-').map(Number); return y * 12 + m - 1; };
+  const mdate = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`;
   function chart(s) {
-    const p = PW.points(s.points);
+    let p = PW.points(s.points);
     if (p.length < 2) return '<p class="empty">Not enough observations to draw a history.</p>';
     const W = 610, H = 377, L = 55, R = 21, T = 21, B = 34;
-    const fc = s.forecast, vals = p.map(x => x.value).concat(fc ? [fc.low, fc.high] : []);
+    const fc = s.forecast, outs = (s.outlooks || []).filter(o => Array.isArray(o.points) && o.points.length);
+    const last = mno(p.at(-1).date), fcAt = last + 1;
+    // With publisher forecasts, show the last three years and the whole forecast horizon; otherwise the whole history.
+    const start = outs.length ? Math.max(mno(p[0].date), last - 36) : mno(p[0].date);
+    p = p.filter(q => mno(q.date) >= start);
+    const shown = outs.map(o => ({...o, points: o.points.filter(q => mno(q.date) >= start)})).filter(o => o.points.length);
+    const end = Math.max(fc ? fcAt : last, ...shown.map(o => mno(o.points.at(-1).date)));
+    const vals = p.map(x => x.value).concat(fc ? [fc.low, fc.high] : [], ...shown.map(o => o.points.map(q => q.value)));
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.0618 || 1;
-    const n = p.length + (fc ? 1 : 0);
-    const x = i => L + i * (W - L - R) / (n - 1), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
+    const x = n => L + (n - start) * (W - L - R) / Math.max(1, end - start), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
+    const line = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const idx = new Map(p.map((q, i) => [q.date, i]));
-    const path = p.map((q, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D8CDB8"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6B5A4A">${fmt(v, 0)}</text>`; }).join('');
-    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(i)}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
-    const band = fc ? `<rect x="${x(n - 1) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="rgba(107,142,78,.25)" stroke="#6B8E4E"><title>${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(n - 1)}" cy="${y(fc.prediction)}" r="3.5" fill="#6B8E4E"/><line x1="${x(p.length - 1)}" x2="${x(n - 1)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="#6B8E4E" stroke-dasharray="3 3"/>` : '';
-    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}">
-      ${grid}<path d="${path}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${band}${flags}
+    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(mno(f.date))}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
+    const ahead = shown.map((o, k) => { const c = OUTLOOK_INK[k % OUTLOOK_INK.length]; return `<path d="${line(o.points)}" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="6 4"/>` +
+      o.points.map(q => `<circle cx="${x(mno(q.date))}" cy="${y(q.value)}" r="2.2" fill="${c}"><title>${esc(o.name)} forecast, ${esc(month(q.date))}: ${fmt(q.value, 1)}</title></circle>`).join(''); }).join('');
+    const band = fc ? `<rect x="${x(fcAt) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="rgba(107,142,78,.25)" stroke="#6B8E4E"><title>PriceWatch ${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(fcAt)}" cy="${y(fc.prediction)}" r="3.5" fill="#6B8E4E"/><line x1="${x(last)}" x2="${x(fcAt)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="#6B8E4E" stroke-dasharray="3 3"/>` : '';
+    const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}${shown.length ? ', with ' + shown.length + ' publisher forecasts' : ''}">
+      ${grid}<path d="${line(p)}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
       <text x="${L}" y="${H - 8}" font-size="11" fill="#6B5A4A">${esc(month(p[0].date))}</text>
-      <text x="${x(p.length - 1)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(p.at(-1).date))}</text></svg>`;
+      <text x="${x(last)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="middle">${esc(month(p.at(-1).date))}</text>
+      ${end > last ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;
+    if (!shown.length) return svg;
+    const key = [`<li><span class="swatch" style="border-color:var(--accent-deep)"></span>Actual (${esc(short(s))})</li>`]
+      .concat(shown.map((o, k) => `<li><span class="swatch dashed" style="border-color:${OUTLOOK_INK[k % OUTLOOK_INK.length]}"></span>${esc(o.name)} forecast</li>`))
+      .concat(fc ? ['<li><span class="swatch" style="border-color:#6B8E4E"></span>PriceWatch forecast, next month</li>'] : []);
+    return svg + `<ul class="chart-key">${key.join('')}</ul><p class="chart-note">Last three years and the forecast horizon. Each publisher forecast is shown as published in its file; none is adjusted.</p>`;
   }
 
   async function load(id) {
@@ -155,7 +172,9 @@
     const sum = s.summary || PW.summary(s), fc = s.forecast, link = PW.link(s.source_url);
     $('chart').innerHTML = chart(s);
     const flags = (s.flags || []).slice(-5).reverse().map(x => `<li>${esc(month(x.date))}: ${esc(signed(x.change, 1))} (${esc(signed(x.pct, 1))}%, ${fmt(x.ratio, 1)}× typical ${fmt(x.typical, 1)}%)</li>`).join('');
-    const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : 'An index level, not a cash price.';
+    const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : s.market === 'licensed' ? 'A publisher assessment from your licensed files, not a quote you can pay today.' : 'An index level, not a cash price.';
+    const outs = (s.outlooks || []).filter(o => Array.isArray(o.points) && o.points.length);
+    const outRows = outs.map(o => `<dt>${esc(o.name)}</dt><dd>${esc(month(o.points[0].date))}: ${fmt(o.points[0].value)} → ${esc(month(o.points.at(-1).date))}: ${fmt(o.points.at(-1).value)} ${esc(s.unit)}<br><small>${esc(o.source)}</small></dd>`).join('');
     $('facts').innerHTML = `
       <h3>Latest</h3>
       <dl>
@@ -168,6 +187,7 @@
       ${fc ? `<dl><dt>${esc(fc.target_month)}</dt><dd>${fmt(fc.prediction)} (range ${fmt(fc.low, 1)}–${fmt(fc.high, 1)})</dd>
         <dt>Model</dt><dd>${esc(fc.model)} · error ${fmt(fc.mae)} vs no-change ${fmt(fc.baseline_mae)} over ${esc(fc.n)} months</dd></dl>`
         : `<p>No forecast: ${esc(s.forecast_note || 'insufficient comparable history')}.</p>`}
+      ${outs.length ? `<h3>Publisher forecasts</h3><dl>${outRows}</dl>` : ''}
       <h3>Unusual moves</h3>
       ${flags ? `<ul>${flags}</ul>` : '<p>None flagged.</p>'}
       <h3>What this number is</h3>

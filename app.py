@@ -21,6 +21,9 @@ class Runtime:
         if self.lic:
             ahead=self.lic.outlooks(); lic=self.lic.series()
             for s in lic: s['outlook']=ahead.get(s['id'])
+            for s in lic:  # G6: every publisher forecast for the same market, own first, for the comparison chart
+                peers=[x for x in lic if x is s or (s.get('compare') and x.get('compare')==s.get('compare'))]
+                s['outlooks']=[dict(series_id=x['id'],name=x['name'],**x['outlook']) for x in sorted(peers,key=lambda x:x is not s) if x.get('outlook')]
             data+=lic
         if data:
             from analytics_pw import forecast,unavailable_reason,unusual_moves

@@ -7,8 +7,8 @@
       "sheet": "Price Forecast", "header_row": 5, "period_column": "A", "frequency": "monthly",
       "values": "low-high", "forecast": "format", "unit": "$/t", "unit_cell": "A5",
       "series": [
-        {"id": "LIC.argus-dap-morocco-fob", "column": "DAP Morocco fob", "name": "DAP fob Morocco", "basis": "DAP, fob Morocco."},
-        {"id": "LIC.argus-rock-morocco-fob", "column": "Phosrock Morocco fob", "name": "Phosphate rock fob Morocco", "basis": "Phosphate rock, fob Morocco."}
+        {"id": "LIC.argus-dap-morocco-fob", "compare": "dap-morocco-fob", "column": "DAP Morocco fob", "name": "DAP fob Morocco", "basis": "DAP, fob Morocco."},
+        {"id": "LIC.argus-rock-morocco-fob", "compare": "rock-morocco-fob", "column": "Phosrock Morocco fob", "name": "Phosphate rock fob Morocco", "basis": "Phosphate rock, fob Morocco."}
       ]
     },
     {
@@ -24,7 +24,7 @@
       "sheet": "Price Forecast", "header_row": 5, "period_column": "A", "frequency": "monthly",
       "values": "low-high", "forecast": "format", "unit": "$/t", "unit_cell": "A5",
       "series": [
-        {"id": "LIC.argus-ammonia-morocco-cfr", "column": "Morocco cfr", "name": "Ammonia cfr Morocco", "basis": "Ammonia, cfr Morocco."}
+        {"id": "LIC.argus-ammonia-morocco-cfr", "compare": "ammonia-morocco-cfr", "column": "Morocco cfr", "name": "Ammonia cfr Morocco", "basis": "Ammonia, cfr Morocco."}
       ]
     },
     {
@@ -32,7 +32,7 @@
       "sheet": "Prices", "header_row": 2, "period_column": "B", "frequency": "monthly",
       "values": "single", "forecast": "column", "unit": "$/t",
       "series": [
-        {"id": "LIC.cru-dap-morocco-fob", "column": "DAP FOB Morocco", "forecast_column": "DAP Morocco Fcast", "name": "DAP fob Morocco", "basis": "DAP, fob Morocco."}
+        {"id": "LIC.cru-dap-morocco-fob", "compare": "dap-morocco-fob", "column": "DAP FOB Morocco", "forecast_column": "DAP Morocco Fcast", "name": "DAP fob Morocco", "basis": "DAP, fob Morocco."}
       ]
     },
     {
@@ -40,9 +40,9 @@
       "sheet": "All_W", "header_row": 1, "period_column": "D", "frequency": "weekly",
       "values": "single", "forecast": "none", "unit": "USD/t", "unit_row": 2,
       "series": [
-        {"id": "LIC.fw-dap-morocco-fob", "column": "DAP Bulk FOB Morocco Spot", "name": "DAP bulk fob Morocco, spot", "basis": "DAP, bulk, fob Morocco, spot."},
-        {"id": "LIC.fw-rock-morocco-fob", "column": "Phosphate Rock Bulk FOB Morocco (68-72% BPL) Spot/Contract", "name": "Phosphate rock fob Morocco 68-72% BPL", "basis": "Phosphate rock, bulk, fob Morocco, 68-72% BPL, spot and contract."},
-        {"id": "LIC.fw-ammonia-morocco-cfr", "column": "Ammonia Bulk CFR Morocco Spot/Contract", "name": "Ammonia cfr Morocco", "basis": "Ammonia, bulk, cfr Morocco, spot and contract."}
+        {"id": "LIC.fw-dap-morocco-fob", "compare": "dap-morocco-fob", "column": "DAP Bulk FOB Morocco Spot", "name": "DAP bulk fob Morocco, spot", "basis": "DAP, bulk, fob Morocco, spot."},
+        {"id": "LIC.fw-rock-morocco-fob", "compare": "rock-morocco-fob", "column": "Phosphate Rock Bulk FOB Morocco (68-72% BPL) Spot/Contract", "name": "Phosphate rock fob Morocco 68-72% BPL", "basis": "Phosphate rock, bulk, fob Morocco, 68-72% BPL, spot and contract."},
+        {"id": "LIC.fw-ammonia-morocco-cfr", "compare": "ammonia-morocco-cfr", "column": "Ammonia Bulk CFR Morocco Spot/Contract", "name": "Ammonia cfr Morocco", "basis": "Ammonia, bulk, cfr Morocco, spot and contract."}
       ]
     }
   ]

@@ -1,0 +1,137 @@
+'use strict';
+// Operations room (PW3): station states come only from reported events (start, handoff, done, error).
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const NS = 'http://www.w3.org/2000/svg', Y = 288;
+  const STATIONS = [
+    {id: 'control', name: 'Control', job: 'Coordinates each run', place: 'Dispatch office · Khouribga', x: 89},
+    {id: 'scout', name: 'Scout', job: 'Collects the official series', place: 'Open pit · Khouribga', x: 262},
+    {id: 'audit', name: 'Audit', job: 'Checks dates, basis and values', place: 'Washing plant · Khouribga', x: 440},
+    {id: 'analyst', name: 'Analyst', job: 'Runs walk-forward forecasts', place: 'Processing complex · Jorf Lasfar', x: 655},
+    {id: 'signal', name: 'Signal', job: 'Checks local thresholds', place: 'Ship loader · Jorf Lasfar harbour', x: 850},
+  ];
+  const IDS = STATIONS.map(s => s.id), byId = Object.fromEntries(STATIONS.map(s => [s.id, s]));
+  const LABEL = {unknown: 'Not connected', idle: 'Idle', start: 'Working', handoff: 'Handing off', done: 'Done', error: 'Error'};
+  const GLYPH = {unknown: '?', idle: '', start: '', handoff: '→', done: '✓', error: '!'};
+  const STATUS = new Set(['start', 'handoff', 'done', 'error']);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let events = [], running = false, online = false, received = false, cursor = null, polling = false, busy = false, selected = '', queue = [], moving = false, message = '';
+
+  const when = ts => { const d = new Date(ts); return Number.isFinite(d.getTime()) ? d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : esc(ts); };
+  const day = ts => { const d = new Date(ts); return Number.isFinite(d.getTime()) ? d.toLocaleString() : esc(ts); };
+  function svg(tag, attrs, parent) { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; }
+
+  async function api(path, body) {
+    const res = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(data.error || 'Coordinator returned HTTP ' + res.status);
+    return data;
+  }
+
+  // Stations on the scene and in the roster, built once.
+  STATIONS.forEach(s => {
+    const g = svg('g', {class: 'st unknown', transform: `translate(${s.x} ${Y})`, tabindex: '0', role: 'button', 'aria-pressed': 'false'}, $('stations'));
+    svg('circle', {class: 'sel', r: '27'}, g); svg('circle', {class: 'halo', r: '13'}, g); svg('circle', {class: 'dot', r: '13'}, g);
+    svg('text', {class: 'glyph', y: '5'}, g); svg('text', {class: 'name', y: '42'}, g).textContent = s.name; svg('text', {class: 'stat', y: '58'}, g);
+    g.addEventListener('click', () => select(s.id));
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(s.id); } });
+    s.node = g;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'crew unknown'; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => select(s.id)); $('roster').append(b); s.card = b;
+  });
+
+  function select(id) { selected = selected === id ? '' : id; render(); }
+
+  function statuses() { return Object.fromEntries(IDS.map(id => [id, PW.worker(events, id, running, online)])); }
+
+  function renderStations(st) {
+    for (const s of STATIONS) {
+      const k = st[s.id], g = s.node, pressed = String(selected === s.id);
+      g.setAttribute('class', 'st ' + k); g.setAttribute('aria-pressed', pressed);
+      g.setAttribute('aria-label', `${s.name} station, ${LABEL[k]}. Show its events.`);
+      g.querySelector('.glyph').textContent = GLYPH[k]; g.querySelector('.stat').textContent = LABEL[k].toUpperCase();
+      const last = events.findLast(e => e.agent === s.id);
+      s.card.className = 'crew ' + k; s.card.setAttribute('aria-pressed', pressed);
+      const view = `<i class="k ${k}" aria-hidden="true"></i><span><b>${s.name}</b><small>${s.place}</small></span><span class="chip">${LABEL[k]}</span><span class="last">${s.job}. ${last ? `Last reported: ${esc(last.status)} · ${esc(last.message)} · ${when(last.ts)}` : 'No event reported yet.'}</span>`;
+      if (s.card._view !== view) { s.card.innerHTML = view; s.card._view = view; }
+    }
+  }
+
+  function renderLog() {
+    const rows = events.filter(e => !selected || e.agent === selected).slice(-89).reverse();
+    $('logCap').textContent = selected ? byId[selected].name + ' station only' : 'All stations · newest first';
+    $('all').hidden = !selected;
+    const view = rows.length ? rows.map(e => `<li class="${STATUS.has(e.status) ? e.status : ''}"><span><time datetime="${esc(e.ts)}">${when(e.ts)}</time><span class="run" title="Run identifier">${esc(e.run)}</span></span><span class="who">${esc(byId[e.agent]?.name || e.agent)}</span><span class="what"><b>${esc(e.status)}</b>${esc(e.message)}</span></li>`).join('')
+      : `<li class="empty">${received ? (selected ? 'No events reported for this station.' : 'No runs recorded yet. Refresh sources to start one.') : online ? 'Loading events…' : 'Connect to the local coordinator to see reported events.'}</li>`;
+    if ($('log')._view !== view) { $('log').innerHTML = view; $('log')._view = view; }
+  }
+
+  function renderStrip(st) {
+    const last = events.at(-1), run = last && last.run, mine = run ? events.filter(e => e.run === run) : [];
+    const end = mine.findLast(e => e.agent === 'control' && (e.status === 'done' || e.status === 'error'));
+    const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
+    $('strip').innerHTML = [
+      item('Coordinator', online ? 'Connected · loopback' : received ? 'Unreachable · showing last report' : 'Connecting…'),
+      item('Pipeline', running ? 'Run in progress' : 'Standing by'),
+      item('Last run', run ? esc(run) : 'none yet'),
+      item('Outcome', !run ? '—' : running ? 'running…' : end ? (end.status === 'error' ? 'stopped with an error' : 'completed') + ' · ' + day(end.ts) : 'no closing event'),
+      item('Events held', String(events.length)),
+    ].join('');
+    let text;
+    if (message) text = message;
+    else if (!received) text = online ? 'Loading events…' : 'Coordinator unavailable. Start PriceWatch and keep this page open.';
+    else if (!run) text = 'No runs recorded yet. Every station is idle.';
+    else if (running) { const busyNow = STATIONS.filter(s => st[s.id] === 'start').map(s => s.name); text = `Run ${run} in progress${busyNow.length ? ': ' + busyNow.join(', ') + ' working.' : '.'}`; }
+    else { const failed = STATIONS.filter(s => st[s.id] === 'error').map(s => s.name); text = failed.length ? `Run ${run} stopped with an error at ${failed.join(' and ')}. The error stays on the station until the next run; details are in the local server log.` : `All stations idle. Run ${run} ${end ? 'completed' : 'ended'}.`; }
+    $('notice').textContent = text;
+  }
+
+  function render() {
+    const st = statuses();
+    renderStations(st); renderLog(); renderStrip(st);
+    $('run').disabled = !online || running || busy;
+    $('run').textContent = busy ? 'Requesting…' : running ? 'Run in progress…' : 'Refresh sources';
+  }
+
+  // A granule travels the lane only for a handoff the coordinator reported, from its station to the named next station.
+  function animate() {
+    if (moving || !queue.length) return;
+    const e = queue.shift(), from = byId[e.agent], to = byId[PW.target(e, IDS)];
+    if (!from || !to || reduced.matches || document.hidden) return animate();
+    moving = true;
+    const g = $('granule'), t0 = performance.now(), D = 987;
+    g.setAttribute('visibility', 'visible');
+    (function step(t) {
+      const k = Math.min(1, (t - t0) / D), ease = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      g.setAttribute('cx', from.x + (to.x - from.x) * ease);
+      if (k < 1) requestAnimationFrame(step); else { g.setAttribute('visibility', 'hidden'); moving = false; animate(); }
+    })(t0);
+  }
+
+  async function poll() {
+    if (polling) return;
+    polling = true;
+    try {
+      const n = await api('/api/state' + (cursor === null ? '' : '?after=' + cursor));
+      if (!Array.isArray(n.events) || typeof n.running !== 'boolean') throw Error('Invalid state');
+      const fresh = cursor === null ? [] : n.events.filter(e => e.status === 'handoff');
+      events = PW.merge(events, n.events, 500);
+      cursor = events.reduce((m, e) => Math.max(m, Number(e.id) || 0), cursor || 0);
+      running = n.running; online = received = true;
+      if (fresh.length) { queue = queue.concat(fresh).slice(-5); animate(); }
+    } catch { online = false; }
+    finally { polling = false; render(); }
+  }
+
+  $('run').addEventListener('click', async () => {
+    busy = true; message = ''; render();
+    try { await api('/api/run', {}); message = 'Refresh requested. Stations change only when the coordinator reports events.'; }
+    catch (e) { message = 'Refresh request failed: ' + e.message; }
+    finally { busy = false; await poll(); setTimeout(() => { message = ''; render(); }, 6765); }
+  });
+  $('all').addEventListener('click', () => { selected = ''; render(); });
+
+  render();
+  (async function loop() { await poll(); setTimeout(loop, running && online ? 987 : 2584); })();
+})();

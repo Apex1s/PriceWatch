@@ -74,7 +74,7 @@ def make_server(path,port):
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}",s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
-            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/index.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/workstation':ROOT/'web/index.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:
                 base=(ROOT/'web').resolve(); f=(base/('index.html' if path=='/' else path.lstrip('/'))).resolve();
                 if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})

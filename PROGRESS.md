@@ -57,8 +57,11 @@
 - `feat/method-v1.2` merged into `main` (`41b3fde`, owner request); all tests pass on `main`.
 - Knowledge graph refreshed on branch `chore/graph-refresh`: 307 nodes, 558 edges, 16 communities. Old workstation files pruned; World Bank connector, ops room, signals and G5 spec added.
 
+- `chore/graph-refresh` merged into `main` (`6713756`).
+- Licensed files in the owner's OCP folder profiled (structure only, no values copied). Catalogue kept in that folder (`_structure-notes.md`). Draft spec `specs/G6-licensed-import.md` on branch `docs/g6-licensed-import`.
+
 ### Next
-1. Owner: merge `chore/graph-refresh` (graph outputs only). Nothing pushed.
+1. Owner: approve or amend G6 (privacy rules, licences, first 5–10 series). Nothing is built before that.
 2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 3. A4 (optional): delete a rule, "at or below" alerts.
 

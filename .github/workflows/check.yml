@@ -9,3 +9,4 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m unittest discover -v
+      - run: node --test web/tests.test.js

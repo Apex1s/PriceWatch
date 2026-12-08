@@ -74,9 +74,21 @@ def _col(ref):
     return n - 1
 
 
-def read_sheet(blob, name=SHEET):
-    """Rows of one worksheet as dicts {column index: text}. Raises if the sheet is absent."""
+def _formats(z):
+    """Number-format code for each cell style index (built-in formats are returned as their id)."""
+    if 'xl/styles.xml' not in z.namelist():
+        return []
+    st = ET.fromstring(z.read('xl/styles.xml'))
+    codes = {n.get('numFmtId'): n.get('formatCode') for n in st.iter('{%s}numFmt' % NS['m'])}
+    xfs = st.find('m:cellXfs', NS)
+    return [codes.get(x.get('numFmtId'), x.get('numFmtId')) for x in (xfs if xfs is not None else [])]
+
+
+def read_sheet(blob, name=SHEET, formats=False):
+    """Rows of one worksheet as dicts {column index: text}, or {column index: (text, number format)} with formats=True.
+    Raises if the sheet is absent."""
     z = zipfile.ZipFile(io.BytesIO(blob))
+    fmt = _formats(z) if formats else []
     strings = []
     if 'xl/sharedStrings.xml' in z.namelist():
         for si in ET.fromstring(z.read('xl/sharedStrings.xml')).findall('m:si', NS):
@@ -99,6 +111,9 @@ def read_sheet(blob, name=SHEET):
                 text = ''.join(t.text or '' for t in inline.iter('{%s}t' % NS['m']))
             else:
                 text = None
+            if formats:
+                s = int(c.get('s') or 0)
+                text = (text, fmt[s] if s < len(fmt) else None)
             row[_col(c.get('r'))] = text
         rows.append(row)
     return rows

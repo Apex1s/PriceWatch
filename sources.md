@@ -9,7 +9,11 @@ Source: **U.S. Bureau of Labor Statistics (BLS), Producer Price Index by Commodi
 | WPU065201 | Nitrogenates | 461.523 |
 | WPU065202 | Phosphates | 387.613 |
 
-Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together. Price-reporting-agency assessments stay excluded.
+Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together.
+
+# Licensed files (spec G6)
+
+Owner decision 2026-12-08: price-reporting-agency and consultancy assessments stay **excluded from the repository and from anything shared**. They are admitted only through a private, local import of files the owner holds and is licensed to use. The files stay in the owner's folder, the mapping is in `data/licensed.local.json` and the values are in `data/licensed.sqlite`, both ignored by git. PriceWatch never fetches these files, and tests use synthetic workbooks only. Every page that shows them says: *Licensed data: for your own use, do not share.*
 
 # World Bank Pink Sheet (all commodity markets, spec G5)
 

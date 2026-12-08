@@ -7,9 +7,10 @@ const PW = (() => {
   function ageText(n){return n<=0?'current month':n===1?'1 month old':n+' months old';}
   const FIELD={phosphate:{key:'phosphate',accent:'#C9A66B',deep:'#8A6A3B',label:'Phosphate rock'},nitrogen:{key:'nitrogen',accent:'#6E8FA3',deep:'#4A6676',label:'Ammonia and urea'},mixed:{key:'mixed',accent:'#9C7B5B',deep:'#6F5640',label:'NPK blend'},materials:{key:'materials',accent:'#D9B44A',deep:'#8C7124',label:'Field materials'}};
   const MARKET={energy:{key:'energy',accent:'#B5762F',deep:'#6E4518',label:'Energy'},agriculture:{key:'agriculture',accent:'#7F8C3A',deep:'#4F5A20',label:'Agriculture'},metals:{key:'metals',accent:'#6F6A75',deep:'#45414B',label:'Metals and minerals'},cork:{key:'cork',accent:'#A68A64',deep:'#6B5539',label:'Timber and fibres'}};
-  const MARKETS=[['fertilizers-other','Fertilizers and other'],['energy','Energy'],['agriculture','Agriculture'],['metals','Metals and minerals']];
+  const MARKETS=[['fertilizers-other','Fertilizers and other'],['licensed','Licensed (private)'],['energy','Energy'],['agriculture','Agriculture'],['metals','Metals and minerals']];
   function palette(series){const n=String(series&&series.name||'').toLowerCase().replace(/^world bank:\s*/,''),m=series&&series.market,sec=String(series&&series.section||'').toLowerCase();
     if(MARKET[m])return MARKET[m];
+    if(m==='licensed'){const t=n.replace(/^[^:]*:\s*/,'');if(/\b(dap|map|tsp|ssp|phosph|rock|mga|ppa)/.test(t))return FIELD.phosphate;if(/\b(ammonia|urea|uan|nitrat|ammonium)/.test(t))return FIELD.nitrogen;return FIELD.materials;}
     if(sec==='fertilizers'){if(/^(phosphate rock|dap|tsp)\b/.test(n))return FIELD.phosphate;if(n.startsWith('urea'))return FIELD.nitrogen;return FIELD.materials;}
     if(sec==='timber'||sec==='other raw materials')return MARKET.cork;
     if(n.includes('phosphat'))return FIELD.phosphate;if(n.includes('nitrogen'))return FIELD.nitrogen;if(n.includes('mixed'))return FIELD.mixed;return FIELD.materials;}

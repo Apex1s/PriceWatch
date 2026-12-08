@@ -48,4 +48,5 @@ Family 1 only, monthly or weekly prices, because it fits the existing series mod
 - The pipeline imports the files on every run, including the offline snapshot run. A failure marks the scout station with an error and does not stop the BLS and World Bank refresh.
 - A **Licensed (private)** tab on the desk and on the signals page, with the do-not-share notice. Thresholds and alerts work on these series.
 - Not yet built: the low/high band on charts (version 1 shows the midpoint) and the file's modified time (only its SHA-256 is kept).
-- Next: the forecast comparison chart (section 5) and storing weekly points.
+- Forecast comparison (2026-12-08): a series may carry an optional `compare` group in the mapping (for example `dap-morocco-fob`). On a licensed series the desk chart shows the last three years, its own publisher forecast, the forecasts of every series in the same group (dashed, each named) and PriceWatch's next-month forecast, with a key. The detail panel lists each publisher forecast, its horizon and its file. Forecasts are shown as published, never adjusted.
+- Next: storing weekly points, the low/high band, and scoring past publisher forecasts against what happened.

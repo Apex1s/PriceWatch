@@ -140,5 +140,29 @@ class ConfigAndStoreTests(unittest.TestCase):
             store.ingest([dict(batch[0], id='LIC.other', source_url='http://example.com')], 'run-2')
 
 
+    def test_compare_group_is_checked(self):
+        ok = dict(MONTHLY, series=[dict(MONTHLY['series'][0], compare='dap-fob')])
+        self.assertTrue(licensed.config(self.write_config(ok)))
+        with self.assertRaises(ValueError):
+            licensed.config(self.write_config(dict(MONTHLY, series=[dict(MONTHLY['series'][0], compare='DAP fob!')])))
+
+    def test_runtime_shows_every_publisher_forecast_of_the_same_market(self):
+        import app
+        rows = monthly_rows()
+        rows[2] += ['MAP fob', None]; rows[3] += ['Low', 'High']
+        for r in rows[4:]:
+            r += [500, 520]
+        (self.root / 'Outlook - Dec.xlsx').write_bytes(workbook(rows))
+        entry = dict(MONTHLY, series=[dict(MONTHLY['series'][0], compare='fob'), {'id': 'LIC.agency-map', 'column': 'MAP fob', 'name': 'MAP fob', 'basis': 'MAP, fob.', 'compare': 'fob'}])
+        rt = app.Runtime(str(self.root / 'pricewatch.sqlite'), self.write_config(entry))
+        self.assertTrue(rt.start(True))
+        with rt.lock:  # wait for the run to finish
+            pass
+        lic = {s['id']: s for s in rt.data if s['market'] == 'licensed'}
+        self.assertEqual([o['series_id'] for o in lic['LIC.agency-dap']['outlooks']], ['LIC.agency-dap', 'LIC.agency-map'])  # own first
+        self.assertEqual(lic['LIC.agency-map']['outlooks'][0]['series_id'], 'LIC.agency-map')
+        self.assertTrue((self.root / 'licensed.sqlite').exists())
+        self.assertFalse(any(e['status'] == 'error' for e in rt.store.rows('select status from events')))
+
 if __name__ == '__main__':
     unittest.main()

@@ -61,10 +61,12 @@
 - Licensed files in the owner's OCP folder profiled (structure only, no values copied). Catalogue kept in that folder (`_structure-notes.md`). Draft spec `specs/G6-licensed-import.md` on branch `docs/g6-licensed-import`.
 
 - **G6 approved** (2026-12-08) and version 1 built on branch `docs/g6-licensed-import`. `licensed.py` imports 8 Morocco-relevant series from 5 of the owner's files: Argus outlooks (DAP, rock, sulphur, ammonia), CRU (DAP) and Fertilizer Week weekly prices (averaged to months). Publisher forecasts are kept apart in an `outlooks` table. There is a Licensed (private) tab and notice on the desk and signals pages. Values live only in `data/licensed.sqlite` (git-ignored). Checked live on a scratch database: 8 series, 5 files, one mislabelled Argus row rejected and reported. Tests: 49 Python, 14 JS.
+- `docs/g6-licensed-import` merged into `main` (`22320c1`).
+- **G6 forecast comparison chart** on `feat/g6-forecast-chart`: optional `compare` groups (DAP, rock and ammonia fob/cfr Morocco). The desk chart shows the last three years, every publisher forecast in the group (Argus, CRU) and PriceWatch's next-month forecast, with a key. Checked in the browser on a scratch database. Tests: 51 Python, 14 JS.
 
 ### Next
-1. Owner: review the Licensed tab, then merge `docs/g6-licensed-import`. Change the series list in `data/licensed.local.json` if needed.
-2. G6 forecast comparison chart: publisher forecasts against PriceWatch's own forecast.
+1. Owner: review the forecast comparison chart, then merge `feat/g6-forecast-chart`.
+2. G6 next: score past publisher forecasts against what happened; weekly points; low/high band.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 4. A4 (optional): delete a rule, "at or below" alerts.
 

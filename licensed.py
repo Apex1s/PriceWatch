@@ -54,7 +54,7 @@ def config(path=CONFIG):
             raise ValueError(f'Invalid licensed file entry: {f.get("pattern") if isinstance(f, dict) else f!r}')
         for s in f['series']:
             extra = {'forecast_column'} if f['forecast'] == 'column' else set()
-            if (set(s) != SERIES_KEYS | extra or not re.fullmatch(r'LIC\.[a-z0-9-]+', s['id']) or s['id'] in ids
+            if (not SERIES_KEYS | extra <= set(s) or set(s) - SERIES_KEYS - extra - {'compare'} or ('compare' in s and not re.fullmatch(r'[a-z0-9-]+', str(s['compare']))) or not re.fullmatch(r'LIC\.[a-z0-9-]+', s['id']) or s['id'] in ids
                     or not all(isinstance(s[k], str) and s[k].strip() for k in set(s))):
                 raise ValueError(f'Invalid licensed series: {s.get("id")!r}')
             ids.add(s['id'])
@@ -182,7 +182,8 @@ def parse(blob, entry, file_name, today=None):
         source = f'{entry["publisher"]}, {entry["product"]} ({file_name})'
         batch.append({'id': sid, 'name': f'{entry["publisher"]}: {s["name"]}', 'unit': entry['unit'], 'basis': basis,
                       'source_url': 'licensed:' + file_name, 'license': f'Licensed, private. {source}. {NOTICE}',
-                      'market': 'licensed', 'section': f'{entry["publisher"]} ({entry["product"]})', 'points': points})
+                      'market': 'licensed', 'section': f'{entry["publisher"]} ({entry["product"]})', 'points': points,
+                      **({'compare': s['compare']} if 'compare' in s else {})})
         if ahead:
             outlooks[sid] = {'source': source, 'points': [{'date': m.isoformat(), 'value': round(sum(v) / len(v), 4)} for m, v in sorted(ahead.items())]}
     return batch, outlooks, report

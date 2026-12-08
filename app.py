@@ -1,0 +1,98 @@
+"""PriceWatch single-user local server. Run: python app.py"""
+import argparse,html,json,logging,mimetypes,os,threading,time,uuid
+from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit,parse_qs
+from core import Store
+import crew
+ROOT=Path(__file__).resolve().parent
+
+class Runtime:
+    def __init__(self,path):
+        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.reload()
+    def reload(self):
+        data=self.store.series()
+        if data:
+            from analytics_pw import forecast
+            for s in data: s['forecast']=forecast(s['points'])
+        self.data=data
+    def start(self,seed=False):
+        if not self.lock.acquire(False): return False
+        threading.Thread(target=self.work,args=(seed,),daemon=True).start(); return True
+    def work(self,seed):
+        run=('seed-' if seed else 'refresh-')+uuid.uuid4().hex[:12]; agent='control'; ev=lambda a,s,m:self.store.event(run,a,s,m)
+        try:
+            ev(agent,'start','Opening local snapshot' if seed else 'Starting source refresh'); ev(agent,'handoff','Dispatch → scout'); agent='scout'; ev(agent,'start','Reading bundled source snapshot' if seed else 'Fetching official series')
+            if seed: batch=json.loads((ROOT/'data/seed.json').read_text(encoding='utf-8-sig'))
+            else:
+                import feeds
+                batch=feeds.load()
+            ev(agent,'done',f'{len(batch)} series received');ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run);ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')
+        except Exception as e:
+            logging.exception('Pipeline failed');ev(agent,'error',f'{type(e).__name__}: stage failed; inspect local server log');ev('control','error','Run incomplete')
+        finally: self.lock.release()
+    def state(self):
+        s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1');return dict(series=self.data,running=self.lock.locked(),events=s.rows('select * from (select * from events order by id desc limit 180) order by id'),alerts=s.rows('select * from alerts order by id desc limit 150'),rules=s.rows('select series_id,level from rules'),asof=last[0]['seen'] if last else None)
+    def answer(self,sid,q):
+        s=next((s for s in self.data if s['id']==sid),None)
+        if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')
+        p=s['points'][-1];text=q.lower(); f=s['forecast']; ans='No supporting evidence for that question. Ask for the latest value, change, source or forecast.'
+        if any(x in text for x in ('why','cause','reason')): ans='The source records observations, not causes. No causal explanation is available.'
+        elif any(x in text for x in ('forecast','predict','outlook')): ans=(f"Next period: {f['prediction']:.2f} {s['unit']}; empirical interval {f['low']:.2f} to {f['high']:.2f}." if f else 'Insufficient comparable history for a forecast.')
+        elif any(x in text for x in ('change','move','trend')) and len(s['points'])>1:
+            prev=s['points'][-2];ans=f"From {prev['date']} to {p['date']}, change was {p['value']-prev['value']:+.2f} {s['unit']}."
+        elif any(x in text for x in ('price','value','latest','level','source','basis')): ans=f"{s['name']}: {p['value']:g} {s['unit']} on {p['date']}. Basis: {s['basis']}."
+        return dict(answer=ans,source_url=s['source_url'])
+
+def make_server(path,port):
+    rt=Runtime(path)
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self,*args): pass
+        def send(self,code,payload,ctype='application/json'):
+            blob=payload if isinstance(payload,bytes) else (json.dumps(payload,allow_nan=False) if ctype=='application/json' else payload).encode();self.send_response(code);self.send_header('Content-Type',ctype+('; charset=utf-8' if ctype.startswith('text/') else ''));self.send_header('Content-Length',str(len(blob)));self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff');self.send_header('X-Frame-Options','DENY');self.end_headers();self.wfile.write(blob)
+        def allowed(self):return self.headers.get('Host') in (f'localhost:{self.server.server_port}',f'127.0.0.1:{self.server.server_port}')
+        def do_GET(self):
+            if not self.allowed():return self.send(403,{'error':'Loopback only'})
+            u=urlsplit(self.path); path=u.path
+            if path=='/api/state':return self.send(200,rt.state())
+            if path=='/api/crew':return self.send(200,crew.snapshot())
+            if path=='/api/audit':return self.send(200,{'rows':rt.store.audit(parse_qs(u.query).get('id',[''])[0])})
+            if path=='/brief':
+                lines=['PRICEWATCH | Weekly desk brief',datetime.now(timezone.utc).date().isoformat(),'Latest available observations; these are not weekly price changes.','']
+                for s in rt.data:
+                    p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}",s['basis'],s['source_url'],''])
+                return self.send(200,'\n'.join(lines),'text/plain')
+            files={'/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            if not f:
+                base=(ROOT/'web').resolve(); f=(base/('index.html' if path=='/' else path.lstrip('/'))).resolve();
+                if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})
+            if not f.is_file():return self.send(404,{'error':'Not found'})
+            return self.send(200,f.read_bytes(),mimetypes.guess_type(f.name)[0] or 'application/octet-stream')
+        def do_POST(self):
+            if not self.allowed() or self.headers.get('Origin','http://'+self.headers['Host'])!='http://'+self.headers['Host']:return self.send(403,{'error':'Same-origin requests only'})
+            if self.headers.get_content_type()!='application/json':return self.send(415,{'error':'Use application/json'})
+            try:
+                n=int(self.headers.get('Content-Length','0'));self.connection.settimeout(5)
+                if not 1<=n<=4096: return self.send(413,{'error':'Invalid payload size'})
+                d=json.loads(self.rfile.read(n));
+                if not isinstance(d,dict):raise ValueError('JSON object required')
+                if self.path=='/api/run':
+                    if not rt.start():return self.send(409,{'error':'Worker already running'})
+                    return self.send(202,{'started':True})
+                if self.path=='/api/rules': rt.store.rule(d['series_id'],d['level']);return self.send(200,{'saved':True})
+                if self.path=='/api/ask':return self.send(200,rt.answer(d['series_id'],d['question']))
+                return self.send(404,{'error':'Not found'})
+            except (ValueError,TypeError,KeyError,OverflowError,TimeoutError):return self.send(400,{'error':'Invalid request values'})
+    h=ThreadingHTTPServer(('127.0.0.1',port),Handler);h.runtime=rt;return h
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--port',type=int,default=8765);args=parser.parse_args();d=ROOT/'data';d.mkdir(exist_ok=True);srv=make_server(d/'pricewatch.sqlite',args.port);rt=srv.runtime
+    def automatic():
+        if not rt.data and (d/'seed.json').exists():
+            rt.start(True)
+            with rt.lock: pass
+        while True:
+            rt.start();time.sleep(86400)
+    threading.Thread(target=automatic,daemon=True).start();print(f'PriceWatch: http://127.0.0.1:{srv.server_port}',flush=True);srv.serve_forever()
+if __name__=='__main__':main()

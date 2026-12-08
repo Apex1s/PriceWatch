@@ -1,0 +1,34 @@
+[
+  {
+    "id": "WPU0651",
+    "name": "U.S. PPI: Mixed fertilizers",
+    "unit": "Index (1982=100)",
+    "basis": "U.S. domestic producer prices; monthly commodity PPI, not seasonally adjusted",
+    "source_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/WPU0651",
+    "license": "Public domain. Source: U.S. Bureau of Labor Statistics."
+  },
+  {
+    "id": "WPU0652",
+    "name": "U.S. PPI: Fertilizer materials",
+    "unit": "Index (1982=100)",
+    "basis": "U.S. domestic producer prices; monthly commodity PPI, not seasonally adjusted",
+    "source_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/WPU0652",
+    "license": "Public domain. Source: U.S. Bureau of Labor Statistics."
+  },
+  {
+    "id": "WPU065201",
+    "name": "U.S. PPI: Nitrogenates",
+    "unit": "Index (1982=100)",
+    "basis": "U.S. domestic producer prices; monthly commodity PPI, not seasonally adjusted",
+    "source_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/WPU065201",
+    "license": "Public domain. Source: U.S. Bureau of Labor Statistics."
+  },
+  {
+    "id": "WPU065202",
+    "name": "U.S. PPI: Phosphates",
+    "unit": "Index (1982=100)",
+    "basis": "U.S. domestic producer prices; monthly commodity PPI, not seasonally adjusted",
+    "source_url": "https://api.bls.gov/publicAPI/v2/timeseries/data/WPU065202",
+    "license": "Public domain. Source: U.S. Bureau of Labor Statistics."
+  }
+]

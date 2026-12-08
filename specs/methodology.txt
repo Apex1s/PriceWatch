@@ -1,0 +1,13 @@
+PRICEWATCH | LOCAL REFERENCE SERIES | Method v1
+
+What the number means
+Read the exact unit, market and basis next to each series. An index level is not a cash price. We show the original publisher's observations, not proprietary assessments or quotes from traders. No location, grade, freight, currency or unit conversion is implied. One source gets weight 1. A missing source gets no replacement.
+
+What changed and why
+Change is the difference between the last two available observations on that basis. Dates matter. Without independent evidence, there is no causal attribution. No implicit filling, averaging, or trimming. Invalid, nonfinite or nonpositive values reject the import. Large real moves remain visible. No numeric confidence probability is implied by single-source coverage.
+
+Audit and revisions
+Audit records retain source definition, local first-seen time, run ID and SHA-256 of the normalized input batch. Re-imports of unchanged observations do not generate revisions. These are local observation vintages, NOT the publisher's original publication times. Bundled history was retrieved later; it is not a historical vintage archive. A failed fetch is not a zero price. Consult the source registry before reusing data.
+
+Governance
+Local research tool, not intended for contract settlement; no IOSCO compliance claim. Record corrections, rationale, conflicts and proposed method changes before releasing a new version. Do not silently overwrite historical records. Review source rights and complaints handling before public launch.

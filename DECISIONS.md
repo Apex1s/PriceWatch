@@ -1,0 +1,1 @@
+Local modular monolith, no runtime packages, deployment or account required. See specs/release.md. Keep market-data jobs deterministic, separately label Hermes engineering activity. Expose only allowlisted tool names. No paid routing or OpenRouter credential integration enabled.

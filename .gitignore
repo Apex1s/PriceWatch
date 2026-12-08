@@ -1,0 +1,6 @@
+__pycache__/
+data/*.sqlite*
+data/*.local.json
+backups/
+*.log
+.env*

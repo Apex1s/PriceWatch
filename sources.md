@@ -1,0 +1,30 @@
+# Fertilizer reference series
+
+Source: **U.S. Bureau of Labor Statistics (BLS), Producer Price Index by Commodity**. Only BLS observations are ingested. The four approved series in `markets.json` are monthly U.S. domestic producer price indexes, not seasonally adjusted. The [BLS series directory](https://download.bls.gov/pub/time.series/WP/wp.series) identifies each as base `198200` (1982=100). No dollar denomination, tonnage, grade-specific offer, Moroccan delivery basis or incoterm is implied.
+
+| BLS ID | Commodity | Oct 2026 index in seed |
+|---|---|---:|
+| WPU0651 | Mixed fertilizers | 285.388 |
+| WPU0652 | Fertilizer materials | 411.514 |
+| WPU065201 | Nitrogenates | 461.523 |
+| WPU065202 | Phosphates | 387.613 |
+
+Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together. Pink Sheet data, third-party benchmarks and price-reporting-agency assessments are excluded.
+
+## Reuse and attribution
+
+[BLS copyright policy](https://www.bls.gov/bls/linksite.htm) places BLS publications in the public domain except previously copyrighted photographs and illustrations, and requests source attribution. This connector republishes numeric BLS series only. No logo, photograph or illustration is used. Keep the source citation and retrieval date with redistributed data. Under the [BLS API terms](https://www.bls.gov/developers/termsOfService.htm): **“BLS.gov cannot vouch for the data or analyses derived from these data after the data have been retrieved from BLS.gov.”** Identify downstream forecasts or calculations as PriceWatch outputs, not BLS publications.
+
+## Verified startup vintage
+
+`data/seed.json` was retrieved **2026-12-08 at approximately 13:56 UTC**: 118 observations per series, January 2017 through October 2026 inclusive. All 472 `(series ID, observation date, value)` triples on disk matched a second successful HTTP 200 BLS response. Seed SHA-256: `265dd16052eafc594997cd979df0063a018e992a4a6b88feb3ce011a8fc103b4`. Comparison response SHA-256: `a6caaa5cbe8ead62cd7159c20e751793dfd846856042700d9d79bc5893f07369` (response envelopes can change even without value revisions).
+
+To reproduce the query, POST JSON to `https://api.bls.gov/publicAPI/v2/timeseries/data/` with `Content-Type: application/json`:
+
+```json
+{"seriesid":["WPU0651","WPU0652","WPU065201","WPU065202"],"startyear":"2017","endyear":"2026"}
+```
+
+[`feeds.load()` uses the multiple-series API](https://www.bls.gov/developers/api_signature_v2.htm): one anonymous request for the current and nine preceding calendar years, 12-second socket timeout, no redirects or retries, 2 MB response cap. Each series links to its BLS single-series GET endpoint; its default history is shorter. The local configuration is the reviewed inventory; review each new series' title, base and rights before editing it. No credentials or dependencies beyond Python's standard library.
+
+`YYYY-MM-01` is the observation month, not the release or retrieval day. Annual averages (`M13`) are excluded; absent months are not interpolated. Preliminary observations may be revised: the seed is a snapshot of history available on retrieval, not a collection of first-release vintages. The fixed schema omits individual footnotes. On network failure, quota errors, invalid points or incomplete series batches, `load()` raises rather than returning stale data as live. Read the seed separately for offline startup and retain its retrieval date; record a new retrieval date for each successful refresh. Run `python -B -m unittest -v test_feeds` for offline checks.

@@ -42,11 +42,22 @@
 - `chore/retire-workstation` (from `feat/signals`, owner approved): removed `web/index.html`, `app.js`, `port.js`, `style.css` and the `/workstation` route; `/workstation` returns 404 (tested). All pages and assets checked on the running app.
 - Tests: 30 Python, 11 JS, all passing. Usage at the end: 5-hour 37%, weekly 33%.
 
+- **G5 all commodity markets** (owner request, spec `specs/G5-commodity-markets.md`, approved 2026-12-08). Branch chain: `docs/commodity-markets` → `feat/worldbank-connector` → `feat/markets-api` → `feat/market-tabs` (each from the previous; `feat/market-tabs` holds everything, including ops room, signals and workstation removal).
+  - Owner decisions: official World Bank download, monthly file, all four markets; rights option A (local, single-user, non-commercial, World Bank attribution on every page, written consent before any team/commercial use; recorded in `sources.md`); ship the public SSL.com TLS ECC Root CA 2022 for `thedocs.worldbank.org` only (Python on Windows lacks it; verification stays on).
+  - Correction: the owner's annual workbook was not tampered with; the official file itself carries the World Bank's own "Mismatch Details" check sheet.
+  - `worldbank.py` + `test_worldbank.py`: link read from the commodity-markets page, allowlisted hosts, no redirects, size caps, stdlib xlsx reader; #VALUE! and non-positive cells rejected one by one and reported (Rice Thai 25% 2008-02..06); new headers reported, not ingested.
+  - `markets-worldbank.json`: 70 series (energy 9, agriculture 38, metals 10, fertilizers and other 13), built by four market agents in parallel from the World Bank's own descriptions and sources; plywood unit is "cents/sheet" as published.
+  - API: refresh loads BLS + World Bank; `/api/state` light (summary, no points; ~110 KB with 74 series); `/api/series?id=` full history. Store metadata gains market/section (BLS unchanged, no false revisions).
+  - Desk and signals: market tabs, section groups, palettes, stale chip, on-demand history, World Bank attribution. Fertilizers first.
+  - Checked live on a scratch database: refresh 74 series (release 74e8be41ceb2…, sha256 d7a05495…), Energy tab, Brent detail, signals tabs. Fetch ~2 s, analytics ~4 s for all series.
+  - Tests: 40 Python, 14 JS, all passing. Usage at the end: 5-hour 2%, weekly 36%.
+
 ### Next
-1. Owner: review http://127.0.0.1:8765/ops and http://127.0.0.1:8765/signals, then merge `chore/retire-workstation` (it contains `feat/ops-room` and `feat/signals`).
-2. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
-3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
-4. A4 (optional): delete a rule, "at or below" alerts.
+1. **Owner decision: unusual-move method for long series.** v1.1 compares each move with the mean absolute change over all earlier history, so on 1960–2026 series (e.g. Brent: typical 2.3 $/bbl from decades at ~$2–30) most recent months get flagged. Proposal for v1.2: percentage moves against a trailing 60-month typical error. Needs a methodology update and the owner's OK before code.
+2. Owner: review the pages, then merge `feat/market-tabs` (contains every branch above).
+3. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
+4. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+5. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

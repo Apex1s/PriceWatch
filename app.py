@@ -20,7 +20,8 @@ class Runtime:
         data=self.store.series()
         if self.lic:
             ahead=self.lic.outlooks(); lic=self.lic.series()
-            for s in lic: s['outlook']=ahead.get(s['id'])
+            extra=self.lic.details()
+            for s in lic: s['outlook']=ahead.get(s['id']); s.update(extra.get(s['id'],{}))
             for s in lic:  # G6: every publisher forecast for the same market, own first, for the comparison chart
                 peers=[x for x in lic if x is s or (s.get('compare') and x.get('compare')==s.get('compare'))]
                 s['outlooks']=[dict(series_id=x['id'],name=x['name'],**x['outlook']) for x in sorted(peers,key=lambda x:x is not s) if x.get('outlook')]
@@ -30,7 +31,7 @@ class Runtime:
             for s in data:
                 s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
                 s.setdefault('market','fertilizers-other'); s.setdefault('section','U.S. producer price indexes (BLS)'); s['summary']=summary(s)
-        self.data=data; self.light=[{k:v for k,v in s.items() if k not in ('points','flags')} for s in data]
+        self.data=data; self.light=[{k:v for k,v in s.items() if k not in ('points','flags','weekly','range')} for s in data]
     def start(self,seed=False):
         if not self.lock.acquire(False): return False
         threading.Thread(target=self.work,args=(seed,),daemon=True).start(); return True
@@ -56,7 +57,7 @@ class Runtime:
             if report and (report['rejected'] or report['error_cells']): ev(agent,'done','Rejected, not filled: '+'; '.join(f"{k} {', '.join(v)}" for k,v in report['rejected'].items())+('; error cells: '+', '.join(f'{k} ×{n}' for k,n in report['error_cells'].items()) if report['error_cells'] else ''))
             if report and report['new_headers']: ev(agent,'done','New World Bank headers not ingested (review first): '+', '.join(report['new_headers']))
             if lic:
-                self.lic.ingest(lic[0],run);self.lic.save_outlooks(lic[1]);r=lic[2]
+                self.lic.ingest(lic[0],run);self.lic.save_outlooks(lic[1]);self.lic.save_details(lic[2].get('details',{}));r=lic[2]
                 skipped=[f"{k} {', '.join(v)}" for key in ('out_of_sequence','rejected') for k,v in r[key].items()]+[f'{k} error cells ×{n}' for k,n in r['error_cells'].items()]
                 if skipped: ev(agent,'done','Licensed rows rejected, not filled: '+'; '.join(skipped))
             ev(agent,'done','Vintages recorded');ev(agent,'handoff','Validated history → analyst');agent='analyst';ev(agent,'start','Running walk-forward evaluation');self.reload();ev(agent,'done','Forecasts evaluated');ev(agent,'handoff','Latest observations → signal');agent='signal';ev(agent,'start','Checking threshold crossings');self.store.evaluate();self.lic and self.lic.evaluate();ev(agent,'done','Alert inbox updated');ev('control','done','Snapshot loaded' if seed else 'Refresh complete')

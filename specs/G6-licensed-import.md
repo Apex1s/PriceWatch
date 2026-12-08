@@ -49,4 +49,9 @@ Family 1 only, monthly or weekly prices, because it fits the existing series mod
 - A **Licensed (private)** tab on the desk and on the signals page, with the do-not-share notice. Thresholds and alerts work on these series.
 - Not yet built: the low/high band on charts (version 1 shows the midpoint) and the file's modified time (only its SHA-256 is kept).
 - Forecast comparison (2026-12-08): a series may carry an optional `compare` group in the mapping (for example `dap-morocco-fob`). On a licensed series the desk chart shows the last three years, its own publisher forecast, the forecasts of every series in the same group (dashed, each named) and PriceWatch's next-month forecast, with a key. The detail panel lists each publisher forecast, its horizon and its file. Forecasts are shown as published, never adjusted.
-- Next: storing weekly points, the low/high band, and scoring past publisher forecasts against what happened.
+- Weekly points, ranges and freight (2026-12-08, owner request):
+  - Weekly assessments are kept (in a `details` table in the licensed database) beside the monthly averages. The detail panel shows the latest week, its change on the week before, its low–high, and the last 4 weeks' range; the chart draws the weekly line.
+  - Low/high values are kept as a monthly range (lowest low, highest high) and drawn as a band. A new value mode, `low-high-ave`, uses the published average and falls back to the midpoint.
+  - Fertilizer Week freight on six Moroccan routes: phosphate rock and phosphoric acid to west coast India, phosphoric acid to northwest Europe, sulphur from the Middle East and the Black Sea, ammonia from Yuzhnyy. The file does not state the unit; the basis says so.
+  - Publisher forecasts are labelled with their issue month, read from the file name. The owner has no ongoing access to Argus or CRU forecasts, so the chart says no newer issue is available. Scoring past publisher forecasts is dropped for that reason.
+  - Weekly points and ranges are served with the full series only (`/api/series`), not with every state poll.

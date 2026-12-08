@@ -103,38 +103,48 @@
 
   const OUTLOOK_INK = ['#3F5E73', '#7A4E8C', '#8A6A3B', '#4F5A20'];
   const mno = iso => { const [y, m] = iso.split('-').map(Number); return y * 12 + m - 1; };
+  const wno = iso => { const [y, m, d] = iso.split('-').map(Number); return y * 12 + m - 1 + (d - 1) / 31; };
   const mdate = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`;
+  const MONTHS = {january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12};
+  function issue(o) { const m = String(o.source || '').toLowerCase().match(/(january|february|march|april|may|june|july|august|september|october|november|december)[ -](20\d\d)/); return m ? month(`${m[2]}-${String(MONTHS[m[1]]).padStart(2, '0')}-01`) : ''; }
   function chart(s) {
     let p = PW.points(s.points);
     if (p.length < 2) return '<p class="empty">Not enough observations to draw a history.</p>';
     const W = 610, H = 377, L = 55, R = 21, T = 21, B = 34;
     const fc = s.forecast, outs = (s.outlooks || []).filter(o => Array.isArray(o.points) && o.points.length);
+    const weeks = Array.isArray(s.weekly) ? s.weekly : [], ranges = Array.isArray(s.range) ? s.range : [];
     const last = mno(p.at(-1).date), fcAt = last + 1;
     // With publisher forecasts, show the last three years and the whole forecast horizon; otherwise the whole history.
-    const start = outs.length ? Math.max(mno(p[0].date), last - 36) : mno(p[0].date);
+    const recent = outs.length || weeks.length || ranges.length;
+    const start = recent ? Math.max(mno(p[0].date), last - 36) : mno(p[0].date);
     p = p.filter(q => mno(q.date) >= start);
     const shown = outs.map(o => ({...o, points: o.points.filter(q => mno(q.date) >= start)})).filter(o => o.points.length);
     const end = Math.max(fc ? fcAt : last, ...shown.map(o => mno(o.points.at(-1).date)));
-    const vals = p.map(x => x.value).concat(fc ? [fc.low, fc.high] : [], ...shown.map(o => o.points.map(q => q.value)));
+    const wk = weeks.filter(q => wno(q.date) >= start), rg = ranges.filter(q => mno(q.date) >= start);
+    const vals = p.map(x => x.value).concat(fc ? [fc.low, fc.high] : [], ...shown.map(o => o.points.map(q => q.value)), wk.map(q => q.value), rg.flatMap(q => [q.low, q.high]));
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.0618 || 1;
     const x = n => L + (n - start) * (W - L - R) / Math.max(1, end - start), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
     const line = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const idx = new Map(p.map((q, i) => [q.date, i]));
     const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D8CDB8"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6B5A4A">${fmt(v, 0)}</text>`; }).join('');
     const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(mno(f.date))}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
+    const area = rg.length > 1 ? `<path d="${rg.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.high).toFixed(1)}`).join('')}${rg.slice().reverse().map(q => `L${x(mno(q.date)).toFixed(1)},${y(q.low).toFixed(1)}`).join('')}Z" fill="var(--accent)" opacity=".18"><title>Published low–high range by month</title></path>` : '';
+    const wline = wk.length > 1 ? `<path d="${wk.map((q, i) => `${i ? 'L' : 'M'}${x(wno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1" opacity=".8"/>` : '';
     const ahead = shown.map((o, k) => { const c = OUTLOOK_INK[k % OUTLOOK_INK.length]; return `<path d="${line(o.points)}" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="6 4"/>` +
       o.points.map(q => `<circle cx="${x(mno(q.date))}" cy="${y(q.value)}" r="2.2" fill="${c}"><title>${esc(o.name)} forecast, ${esc(month(q.date))}: ${fmt(q.value, 1)}</title></circle>`).join(''); }).join('');
     const band = fc ? `<rect x="${x(fcAt) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="rgba(107,142,78,.25)" stroke="#6B8E4E"><title>PriceWatch ${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(fcAt)}" cy="${y(fc.prediction)}" r="3.5" fill="#6B8E4E"/><line x1="${x(last)}" x2="${x(fcAt)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="#6B8E4E" stroke-dasharray="3 3"/>` : '';
     const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}${shown.length ? ', with ' + shown.length + ' publisher forecasts' : ''}">
-      ${grid}<path d="${line(p)}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
+      ${grid}${area}${wline}<path d="${line(p)}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
       <text x="${L}" y="${H - 8}" font-size="11" fill="#6B5A4A">${esc(month(p[0].date))}</text>
-      <text x="${x(last)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="middle">${esc(month(p.at(-1).date))}</text>
-      ${end > last ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;
-    if (!shown.length) return svg;
-    const key = [`<li><span class="swatch" style="border-color:var(--accent-deep)"></span>Actual (${esc(short(s))})</li>`]
-      .concat(shown.map((o, k) => `<li><span class="swatch dashed" style="border-color:${OUTLOOK_INK[k % OUTLOOK_INK.length]}"></span>${esc(o.name)} forecast</li>`))
+      <text x="${x(last)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="${end - last >= 6 ? 'middle' : 'end'}">${esc(month(p.at(-1).date))}</text>
+      ${end - last >= 6 ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;
+    if (!shown.length && !wk.length && !rg.length) return svg;
+    const key = [`<li><span class="swatch" style="border-color:var(--accent-deep)"></span>${wk.length ? 'Monthly average' : 'Actual'} (${esc(short(s))})</li>`]
+      .concat(wk.length ? ['<li><span class="swatch thin" style="border-color:var(--accent)"></span>Weekly assessments</li>'] : [])
+      .concat(rg.length ? ['<li><span class="swatch block"></span>Published low–high range</li>'] : [])
+      .concat(shown.map((o, k) => `<li><span class="swatch dashed" style="border-color:${OUTLOOK_INK[k % OUTLOOK_INK.length]}"></span>${esc(o.name)} forecast${issue(o) ? ', issued ' + esc(issue(o)) : ''}</li>`))
       .concat(fc ? ['<li><span class="swatch" style="border-color:#6B8E4E"></span>PriceWatch forecast, next month</li>'] : []);
-    return svg + `<ul class="chart-key">${key.join('')}</ul><p class="chart-note">Last three years and the forecast horizon. Each publisher forecast is shown as published in its file; none is adjusted.</p>`;
+    return svg + `<ul class="chart-key">${key.join('')}</ul><p class="chart-note">Last three years${shown.length ? ' and the forecast horizon. Publisher forecasts are shown as published in the files you hold; none is adjusted, and no newer issue is available' : ''}.</p>`;
   }
 
   async function load(id) {
@@ -147,6 +157,21 @@
       full.set(key, s); pending.delete(key);
     } catch (e) { pending.set(key, e.message || 'Request failed'); }
     if (id === selected) renderDetail();
+  }
+
+  function weekFacts(s) {
+    const w = Array.isArray(s.weekly) ? s.weekly : [], r = Array.isArray(s.range) ? s.range : [], out = [];
+    const day = iso => new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'});
+    if (w.length) {
+      const a = w.at(-1), b = w.at(-2);
+      out.push(`<dt>Latest week</dt><dd>${esc(day(a.date))}: ${fmt(a.value)} ${esc(s.unit)}${b ? ` (${esc(signed(a.value - b.value))} vs ${esc(day(b.date))})` : ''}${a.low != null ? ` · low–high ${fmt(a.low, 1)}–${fmt(a.high, 1)}` : ''}</dd>`);
+      const last4 = w.slice(-4).map(q => q.value);
+      out.push(`<dt>Last 4 weeks</dt><dd>${fmt(Math.min(...last4), 1)} – ${fmt(Math.max(...last4), 1)}</dd>`);
+    } else if (r.length) {
+      const a = r.at(-1);
+      out.push(`<dt>Latest low–high</dt><dd>${esc(month(a.date))}: ${fmt(a.low, 1)} – ${fmt(a.high, 1)} ${esc(s.unit)}</dd>`);
+    }
+    return out.join('');
   }
 
   function renderDetail() {
@@ -181,7 +206,7 @@
         <dt>Value</dt><dd>${sum ? fmt(sum.last.value) + ' ' + esc(s.unit) : '—'}</dd>
         <dt>Observation</dt><dd>${sum ? esc(month(sum.last.date)) + ' · source data ' + esc(PW.ageText(PW.age(sum.last.date))) + (PW.stale(sum.last.date) ? ' · stale' : '') : '—'}</dd>
         <dt>1-month change</dt><dd>${sum ? esc(signed(sum.change)) + ' (' + esc(signed(sum.pct, 1)) + '%)' : '—'}</dd>
-        <dt>12-month range</dt><dd>${sum ? fmt(sum.low12, 1) + ' – ' + fmt(sum.high12, 1) : '—'}</dd>
+        <dt>12-month range</dt><dd>${sum ? fmt(sum.low12, 1) + ' – ' + fmt(sum.high12, 1) : '—'}</dd>${weekFacts(s)}
       </dl>
       <h3>Next month</h3>
       ${fc ? `<dl><dt>${esc(fc.target_month)}</dt><dd>${fmt(fc.prediction)} (range ${fmt(fc.low, 1)}–${fmt(fc.high, 1)})</dd>

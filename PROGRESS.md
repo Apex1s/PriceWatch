@@ -64,9 +64,11 @@
 - `docs/g6-licensed-import` merged into `main` (`22320c1`).
 - **G6 forecast comparison chart** on `feat/g6-forecast-chart`: optional `compare` groups (DAP, rock and ammonia fob/cfr Morocco). The desk chart shows the last three years, every publisher forecast in the group (Argus, CRU) and PriceWatch's next-month forecast, with a key. Checked in the browser on a scratch database. Tests: 51 Python, 14 JS.
 
+- `feat/g6-forecast-chart` merged into `main` (`5f28777`).
+- **G6 weekly prices, ranges and freight** on `feat/g6-weekly-ranges`: weekly points kept and shown (latest week, 4-week range, weekly line); low/high drawn as a band; 6 Fertilizer Week freight series on Moroccan routes; forecasts labelled with their issue month. Owner has no ongoing access to Argus or CRU forecasts, so scoring them is dropped. 14 licensed series now. Checked in the browser on a scratch database. Tests: 52 Python, 14 JS.
+
 ### Next
-1. Owner: review the forecast comparison chart, then merge `feat/g6-forecast-chart`.
-2. G6 next: score past publisher forecasts against what happened; weekly points; low/high band.
+1. Owner: review, then merge `feat/g6-weekly-ranges`.
 3. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
 4. A4 (optional): delete a rule, "at or below" alerts.
 

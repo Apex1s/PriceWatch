@@ -35,7 +35,8 @@
               "minimum": 0
             }
           }
-        ]
+        ],
+        "description": "Each series carries forecast (or null) and forecast_note: a plain-language reason when forecast is null."
       }
     },
     "/api/crew": {

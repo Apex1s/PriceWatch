@@ -45,7 +45,7 @@ def _monthly_prices(points):
             raise ValueError('expected YYYY-MM-DD and a positive finite price')
         month = day.year * 12 + day.month - 1
         if month in prices:
-            raise ValueError('resolve monthly revisions before forecasting')
+            raise ValueError('more than one observation in the same month')
         prices[month] = float(value)
     return prices
 
@@ -91,3 +91,24 @@ def forecast(points):
                 high=prediction + radius, mae=_mae(errors), baseline_mae=_mae(baseline),
                 n=n, history_months=size, target_month=f'{year:04}-{month + 1:02}',
                 interval_method='empirical p90 absolute held-out error (nearest rank)')
+
+
+def unavailable_reason(points):
+    """Plain-language reason forecast(points) returned None; None if a forecast exists."""
+    if forecast(points) is not None:
+        return None
+    try:
+        prices = _monthly_prices(points)
+    except (KeyError, TypeError):
+        return 'observations are missing a date or value'
+    except (ValueError, OverflowError) as e:
+        return str(e)
+    if not prices:
+        return 'no observations'
+    end = start = max(prices)
+    while start - 1 in prices:
+        start -= 1
+    run = end - start + 1
+    if run < 12:
+        return f'only {run} consecutive months end at the latest observation; 12 are needed'
+    return 'the result is not representable'

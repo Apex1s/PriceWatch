@@ -80,3 +80,17 @@ class ForecastTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ReasonTests(unittest.TestCase):
+    def test_reasons(self):
+        from analytics_pw import unavailable_reason
+        month = lambda i: f'{2020 + i // 12}-{i % 12 + 1:02}-01'
+        full = [{'date': month(i), 'value': 100.0 + i} for i in range(24)]
+        self.assertIsNone(unavailable_reason(full))
+        self.assertEqual(unavailable_reason([]), 'no observations')
+        self.assertIn('only 5 consecutive', unavailable_reason(full[:5]))
+        gap = full[:20] + full[21:]
+        self.assertIn('only 3 consecutive', unavailable_reason(gap))
+        same = full + [{'date': '2021-12-15', 'value': 1.0}]
+        self.assertEqual(unavailable_reason(same), 'more than one observation in the same month')

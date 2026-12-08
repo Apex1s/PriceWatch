@@ -6,7 +6,10 @@
   const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}) : '—';
   const signed = (v, d = 2) => !Number.isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
   const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
-  const short = s => s.name.replace(/^U\.S\. PPI: /, '');
+  const short = s => String(s.name || s.id).replace(/^U\.S\. PPI: |^World Bank: /, '');
+  const TABS = [...PW.MARKETS, ['all', 'All']];
+  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
+  let tab = 'fertilizers-other';
   let state = null, selected = null, lastEvent = 0, polling = false, online = false, saving = false, asking = false, askedFor = null;
 
   async function api(path, body) {
@@ -19,19 +22,38 @@
   const current = () => state && state.series.find(s => s.id === selected);
   const ruleFor = id => state.rules.find(r => r.series_id === id);
 
-  function applyField(s) {
-    const f = PW.palette(s);
-    document.documentElement.style.setProperty('--accent', f.accent);
-    document.documentElement.style.setProperty('--accent-deep', f.deep);
+  const inTab = () => {
+    if (!state) return [];
+    if (tab !== 'all') return state.series.filter(s => s.market === tab);
+    const order = PW.MARKETS.map(m => m[0]), rank = s => { const i = order.indexOf(s.market); return i < 0 ? order.length : i; };
+    return state.series.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  };
+
+  function setAccent(el, f) {
+    el.style.setProperty('--accent', f.accent);
+    el.style.setProperty('--accent-deep', f.deep);
+  }
+  const applyField = s => setAccent($('ruleSection'), PW.palette(s));
+
+  function renderTabs() {
+    $('tabs').innerHTML = TABS.map(([key, label]) => {
+      const on = key === tab, n = key === 'all' ? state.series.length : state.series.filter(s => s.market === key).length;
+      return `<button type="button" role="tab" id="tab-${key}" aria-selected="${on}" aria-controls="glance" tabindex="${on ? 0 : -1}" data-tab="${key}">${esc(label)} <small>${n}</small></button>`;
+    }).join('');
+    $('glance').setAttribute('aria-labelledby', 'tab-' + tab);
+    setAccent(document.documentElement, TAB_PALETTE[tab] || PW.palette({market: tab}));
   }
 
   function renderGlance() {
     if (!state.series.length) { $('glance').innerHTML = '<p class="empty">No configured series yet. Run a refresh from the operations room.</p>'; return; }
-    const rows = state.series.map(s => {
+    const list = inTab();
+    if (!list.length) { $('glance').innerHTML = '<p class="empty">No series in this market yet.</p>'; return; }
+    const rows = list.map(s => {
       const sig = PW.signal(s, ruleFor(s.id)), f = PW.palette(s);
       const last = state.alerts.find(a => a.series_id === s.id);
       return `<tr data-id="${esc(s.id)}" aria-selected="${s.id === selected}" style="--c:${f.accent}">
         <th scope="row"><button type="button" data-id="${esc(s.id)}">${esc(short(s))}</button></th>
+        <td class="sec">${esc(s.section || '—')}</td>
         <td>${sig.last ? fmt(sig.last.value, 1) + ' · ' + esc(month(sig.last.date)) : '—'}</td>
         <td>${sig.level === null ? '<span class="empty">none</span>' : fmt(sig.level, 1)}</td>
         <td>${sig.gap === null ? '—' : esc(signed(sig.gap, 1))}</td>
@@ -39,7 +61,7 @@
         <td>${last ? esc(new Date(last.ts).toLocaleDateString()) : '—'}</td>
       </tr>`;
     }).join('');
-    $('glance').innerHTML = `<table><thead><tr><th scope="col">Series</th><th scope="col">Latest observation</th><th scope="col">Your level</th><th scope="col">Latest − level</th><th scope="col">State</th><th scope="col">Last alert</th></tr></thead><tbody>${rows}</tbody></table>`;
+    $('glance').innerHTML = `<table><thead><tr><th scope="col">Series</th><th scope="col">Section</th><th scope="col">Latest observation</th><th scope="col">Your level</th><th scope="col">Latest − level</th><th scope="col">State</th><th scope="col">Last alert</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
 
   function renderRule() {
@@ -76,8 +98,9 @@
 
   function render() {
     if (!state) return;
-    if (!selected || !current()) selected = state.series[0] && state.series[0].id;
-    renderGlance(); renderRule(); renderAlerts(); renderAsk();
+    if (!selected || !current() || (tab !== 'all' && current().market !== tab)) { const first = inTab()[0] || state.series[0]; selected = first && first.id; }
+    renderTabs(); renderGlance(); renderRule(); renderAlerts(); renderAsk();
+    $('wbFooter').hidden = !state.series.some(x => String(x.id).startsWith('WB.'));
   }
 
   async function poll() {
@@ -102,6 +125,22 @@
     if (!row || row.dataset.id === selected) return;
     selected = row.dataset.id; $('ruleMsg').textContent = ''; $('level').value = '';
     render();
+  });
+
+  function selectTab(key, focus) {
+    if (!TABS.some(t => t[0] === key) || !state) return;
+    const before = selected;
+    tab = key; render();
+    if (selected !== before) { $('ruleMsg').textContent = ''; $('level').value = ''; }
+    if (focus) $('tab-' + key).focus();
+  }
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[role="tab"]'); if (b) selectTab(b.dataset.tab, false); });
+  $('tabs').addEventListener('keydown', e => {
+    const i = TABS.findIndex(t => t[0] === tab);
+    const to = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1}[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    selectTab(TABS[(to + TABS.length) % TABS.length][0], true);
   });
 
   $('ruleForm').addEventListener('submit', async e => {

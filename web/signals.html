@@ -35,11 +35,12 @@
   </div>
 
   <section aria-labelledby="glanceTitle">
+    <div class="tabs" id="tabs" role="tablist" aria-label="Markets"></div>
     <div class="head"><h2 id="glanceTitle">Thresholds at a glance</h2><p class="cap">Each series in its own unit, never converted</p></div>
-    <div class="matrix" id="glance"></div>
+    <div class="matrix" id="glance" role="tabpanel"></div>
   </section>
 
-  <section class="signals">
+  <section class="signals" id="ruleSection">
     <div>
       <div class="head"><div><p class="cap" id="ruleCap">Series</p><h2 id="ruleTitle">Set a threshold</h2></div></div>
       <div class="panel" id="rulePanel">
@@ -75,7 +76,8 @@
   </section>
 
   <footer>
-    Alerts compare the latest official observation with your level; they are not trading signals and carry no cause. Source: U.S. Bureau of Labor Statistics, Producer Price Index. Local workstation only.
+    <p>Alerts compare the latest official observation with your level; they are not trading signals and carry no cause. Source: U.S. Bureau of Labor Statistics, Producer Price Index. Local workstation only.</p>
+    <p id="wbFooter" hidden>World Bank Commodity Price Data (the Pink Sheet). The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, <a href="https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets" rel="noreferrer" target="_blank">Legal</a>. Local, single-user, non-commercial use only.</p>
   </footer>
 </main>
 </body>

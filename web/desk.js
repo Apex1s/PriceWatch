@@ -5,34 +5,69 @@
   const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}) : '—';
   const signed = (v, d = 2) => !Number.isFinite(v) ? '—' : (v > 0 ? '▲ +' : v < 0 ? '▼ −' : '■ ') + fmt(Math.abs(v), d);
   const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
-  let state = null, selected = null, lastEvent = 0, polling = false, notice = '';
+  const short = s => String(s.name || s.id).replace(/^U\.S\. PPI: |^World Bank: /, '');
+  const isWB = s => String(s.id).startsWith('WB.');
+  const TABS = [...PW.MARKETS, ['all', 'All']];
+  const LABEL = Object.fromEntries(PW.MARKETS);
+  // Tab accents: fertilizers and All keep the phosphate ground the desk was designed on.
+  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
+  let state = null, selected = null, lastEvent = 0, polling = false, notice = '', tab = 'fertilizers-other';
+  const full = new Map(), pending = new Map();   // full series by id|asof; fetch errors/in-flight by id|asof
 
   async function api(path, body) {
     const res = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {});
-    const data = await res.json();
-    if (!res.ok) throw Error(data.error || 'Request failed');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw Error(data.error || 'Coordinator returned HTTP ' + res.status);
     return data;
   }
 
-  function current() { return state && state.series.find(s => s.id === selected); }
+  const current = () => state && state.series.find(s => s.id === selected);
+  const groupKey = s => (s.market || '') + '|' + (s.section || '');
+  const inTab = () => {
+    if (!state) return [];
+    if (tab !== 'all') return state.series.filter(s => s.market === tab);
+    const order = PW.MARKETS.map(m => m[0]);
+    return state.series.map((s, i) => [s, i]).sort((a, b) => ((order.indexOf(a[0].market) + 9) % 9 - (order.indexOf(b[0].market) + 9) % 9) || a[1] - b[1]).map(x => x[0]);
+  };
+  function groups(list) {
+    const out = new Map();
+    for (const s of list) { const k = groupKey(s); if (!out.has(k)) out.set(k, []); out.get(k).push(s); }
+    const markets = PW.MARKETS.map(m => m[0]), first = ['U.S. producer price indexes (BLS)', 'Fertilizers'];
+    const rank = g => markets.indexOf(g[0].market) * 10 + (first.includes(g[0].section) ? first.indexOf(g[0].section) : 5);
+    return [...out.values()].sort((a, b) => rank(a) - rank(b));  // fertilizers first: the first user is a fertilizer buyer
+  }
+  const cacheKey = id => id + '|' + (state && state.asof || '');
 
-  function applyField(s) {
-    const f = PW.palette(s);
-    document.documentElement.style.setProperty('--accent', f.accent);
-    document.documentElement.style.setProperty('--accent-deep', f.deep);
+  function setAccent(el, f) {
+    el.style.setProperty('--accent', f.accent);
+    el.style.setProperty('--accent-deep', f.deep);
+  }
+
+  function renderTabs() {
+    $('tabs').innerHTML = TABS.map(([key, label]) => {
+      const on = key === tab, n = key === 'all' ? state.series.length : state.series.filter(s => s.market === key).length;
+      return `<button type="button" role="tab" id="tab-${key}" aria-selected="${on}" aria-controls="pulse" tabindex="${on ? 0 : -1}" data-tab="${key}">${esc(label)} <small>${n}</small></button>`;
+    }).join('');
+    $('pulse').setAttribute('aria-labelledby', 'tab-' + tab);
+    setAccent(document.documentElement, TAB_PALETTE[tab] || PW.palette({market: tab}));
   }
 
   function renderEvidence() {
-    const ages = state.series.map(s => PW.summary(s)).filter(Boolean).map(x => PW.age(x.last.date));
+    const list = inTab();
+    const ages = list.map(s => s.summary).filter(Boolean).map(x => PW.age(x.last.date));
     const age = ages.length ? PW.ageText(Math.max(...ages)) : 'no data';
     const refreshed = state.asof ? new Date(state.asof).toLocaleString() : 'never';
+    const wb = state.series.find(s => isWB(s) && String(s.source_url || '').includes('/doc/'));
+    const url = wb ? String(wb.source_url) : '', release = url ? url.slice(url.indexOf('/doc/') + 5, url.indexOf('/doc/') + 17) : '';
+    const sources = ['U.S. BLS · Producer Price Index'];
+    if (state.series.some(isWB)) sources.push('World Bank · Pink Sheet' + (release ? ` (release ${esc(release)}…)` : ''));
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('evidence').innerHTML = [
-      item('Source', 'U.S. BLS · Producer Price Index'),
+      item('Source', sources.join(' and ')),
       item('Method', '<a href="/methodology">v1.1 · flags at 3× typical move</a>'),
       item('Oldest latest observation', esc(age)),
       item('Last refresh', esc(refreshed) + (state.running ? ' · running…' : '')),
-      item('Series', String(state.series.length)),
+      item('Series', list.length + (tab === 'all' ? '' : ' of ' + state.series.length)),
     ].join('');
   }
 
@@ -43,17 +78,25 @@
     return parts.join(' · ');
   }
 
+  function card(s) {
+    const sum = s.summary, f = PW.palette(s), recent = sum && sum.lastFlag && PW.age(sum.lastFlag.date) <= 12;
+    const chip = recent ? `<span class="chip flag">Unusual move ${esc(month(sum.lastFlag.date))}</span>` : '<span class="chip calm">No unusual move in 12 months</span>';
+    const old = sum && PW.stale(sum.last.date) ? `<span class="chip stale">Stale · last ${esc(month(sum.last.date))}</span>` : '';
+    return `<button class="card" type="button" style="--c:${f.accent}" data-id="${esc(s.id)}" aria-pressed="${s.id === selected}">
+        <span class="cap">${esc(f.label)}</span>
+        <span class="name">${esc(short(s))}</span>
+        <span class="val">${sum ? fmt(sum.last.value, 1) : '—'} <small>${esc(s.unit)} · ${sum ? esc(month(sum.last.date)) : ''}</small></span>
+        <span class="line">${cardLine(s, sum)}</span><span class="chips">${chip}${old}</span>
+      </button>`;
+  }
+
   function renderPulse() {
     if (!state.series.length) { $('pulse').innerHTML = '<p class="empty">No configured series yet. Run a refresh to load the official data.</p>'; return; }
-    $('pulse').innerHTML = state.series.map(s => {
-      const sum = PW.summary(s), f = PW.palette(s), recent = sum && sum.lastFlag && PW.age(sum.lastFlag.date) <= 12;
-      const chip = recent ? `<span class="chip flag">Unusual move ${month(sum.lastFlag.date)}</span>` : '<span class="chip calm">No unusual move in 12 months</span>';
-      return `<button class="card" type="button" style="--c:${f.accent}" data-id="${esc(s.id)}" aria-pressed="${s.id === selected}">
-        <span class="cap">${esc(f.label)}</span>
-        <span class="name">${esc(s.name.replace(/^U\.S\. PPI: /, ''))}</span>
-        <span class="val">${sum ? fmt(sum.last.value, 1) : '—'} <small>${esc(s.unit)} · ${sum ? month(sum.last.date) : ''}</small></span>
-        <span class="line">${cardLine(s, sum)}</span>${chip}
-      </button>`;
+    const list = inTab();
+    if (!list.length) { $('pulse').innerHTML = '<p class="empty">No series in this market yet. Run a refresh to load the official data.</p>'; return; }
+    $('pulse').innerHTML = groups(list).map(g => {
+      const s0 = g[0], head = (tab === 'all' ? (LABEL[s0.market] || s0.market) + ' · ' : '') + (s0.section || 'Other');
+      return `<div class="group"><h3 class="cap">${esc(head)} <span>${g.length}</span></h3><div class="cards">${g.map(card).join('')}</div></div>`;
     }).join('');
   }
 
@@ -76,57 +119,92 @@
       <text x="${x(p.length - 1)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(p.at(-1).date))}</text></svg>`;
   }
 
+  async function load(id) {
+    const key = cacheKey(id);
+    if (full.has(key) || pending.has(key)) return;
+    pending.set(key, 'loading');
+    try {
+      const s = await api('/api/series?id=' + encodeURIComponent(id));
+      if (!s || s.id !== id || !Array.isArray(s.points)) throw Error('Invalid series');
+      full.set(key, s); pending.delete(key);
+    } catch (e) { pending.set(key, e.message || 'Request failed'); }
+    if (id === selected) renderDetail();
+  }
+
   function renderDetail() {
-    const s = current();
-    if (!s) { $('chart').innerHTML = ''; $('facts').innerHTML = '<p class="empty">Select a series above.</p>'; return; }
-    applyField(s);
-    const sum = PW.summary(s), f = PW.palette(s), fc = s.forecast, link = PW.link(s.source_url);
-    $('detailCap').textContent = f.label + ' · ' + s.id;
-    $('detailTitle').textContent = s.name.replace(/^U\.S\. PPI: /, '');
+    const meta = current();
+    if (!meta) { $('chart').innerHTML = ''; $('facts').innerHTML = '<p class="empty">Select a series above.</p>'; return; }
+    const f = PW.palette(meta);
+    setAccent($('detailSection'), f);
+    $('detailCap').textContent = f.label + ' · ' + meta.id;
+    $('detailTitle').textContent = short(meta);
+    const key = cacheKey(meta.id), s = full.get(key);
+    if (!s) {
+      const err = pending.get(key);
+      if (err && err !== 'loading') {
+        $('chart').innerHTML = `<p class="empty">Could not load this series: ${esc(err)}.</p>`;
+        $('facts').innerHTML = '<p><button type="button" id="retry">Try again</button></p>';
+      } else {
+        $('chart').innerHTML = '<p class="empty">Loading the full history…</p>';
+        $('facts').innerHTML = '<p class="empty">Loading…</p>';
+        load(meta.id);
+      }
+      return;
+    }
+    const sum = s.summary || PW.summary(s), fc = s.forecast, link = PW.link(s.source_url);
     $('chart').innerHTML = chart(s);
     const flags = (s.flags || []).slice(-5).reverse().map(x => `<li>${esc(month(x.date))}: ${esc(signed(x.change, 1))} (${fmt(x.ratio, 1)}× typical ${fmt(x.typical, 1)})</li>`).join('');
+    const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : 'An index level, not a cash price.';
     $('facts').innerHTML = `
       <h3>Latest</h3>
       <dl>
         <dt>Value</dt><dd>${sum ? fmt(sum.last.value) + ' ' + esc(s.unit) : '—'}</dd>
-        <dt>Observation</dt><dd>${sum ? esc(month(sum.last.date)) + ' · source data ' + esc(PW.ageText(PW.age(sum.last.date))) : '—'}</dd>
+        <dt>Observation</dt><dd>${sum ? esc(month(sum.last.date)) + ' · source data ' + esc(PW.ageText(PW.age(sum.last.date))) + (PW.stale(sum.last.date) ? ' · stale' : '') : '—'}</dd>
         <dt>1-month change</dt><dd>${sum ? esc(signed(sum.change)) + ' (' + esc(signed(sum.pct, 1)) + '%)' : '—'}</dd>
         <dt>12-month range</dt><dd>${sum ? fmt(sum.low12, 1) + ' – ' + fmt(sum.high12, 1) : '—'}</dd>
       </dl>
       <h3>Next month</h3>
       ${fc ? `<dl><dt>${esc(fc.target_month)}</dt><dd>${fmt(fc.prediction)} (range ${fmt(fc.low, 1)}–${fmt(fc.high, 1)})</dd>
-        <dt>Model</dt><dd>${esc(fc.model)} · error ${fmt(fc.mae)} vs no-change ${fmt(fc.baseline_mae)} over ${fc.n} months</dd></dl>`
+        <dt>Model</dt><dd>${esc(fc.model)} · error ${fmt(fc.mae)} vs no-change ${fmt(fc.baseline_mae)} over ${esc(fc.n)} months</dd></dl>`
         : `<p>No forecast: ${esc(s.forecast_note || 'insufficient comparable history')}.</p>`}
       <h3>Unusual moves</h3>
       ${flags ? `<ul>${flags}</ul>` : '<p>None flagged.</p>'}
       <h3>What this number is</h3>
       <p>${esc(s.basis)}</p>
-      <p>An index level, not a cash price. No cause is attached to any move unless a source states one.</p>
+      <p>${what} No cause is attached to any move unless a source states one.</p>
       <p>${link ? `<a href="${esc(link)}" rel="noreferrer" target="_blank">Official source ↗</a> · ` : ''}${esc(s.license)}</p>`;
   }
 
   function renderMatrix() {
-    if (!state.series.length) { $('matrix').innerHTML = ''; return; }
-    const cols = state.series.map(s => ({s, sum: PW.summary(s), f: PW.palette(s)}));
+    const sel = current();
+    if (!sel) { $('matrix').innerHTML = ''; $('matrixCap').textContent = 'Same section, each in its own unit, never averaged'; return; }
+    $('matrixCap').textContent = (sel.section ? sel.section + ' · ' : '') + 'Same section, each in its own unit, never averaged';
+    const cols = state.series.filter(s => groupKey(s) === groupKey(sel)).map(s => ({s, sum: s.summary, f: PW.palette(s)}));
     const row = (label, fn) => `<tr><th scope="row">${label}</th>${cols.map(c => `<td>${c.sum ? fn(c) : '—'}</td>`).join('')}</tr>`;
-    $('matrix').innerHTML = `<table><thead><tr><th scope="col"><span class="sr">Measure</span></th>${cols.map(c => `<th scope="col" style="--c:${c.f.accent}"><span></span>${esc(c.s.name.replace(/^U\.S\. PPI: /, ''))}</th>`).join('')}</tr></thead><tbody>
+    $('matrix').innerHTML = `<table><thead><tr><th scope="col"><span class="sr">Measure</span></th>${cols.map(c => `<th scope="col" style="--c:${c.f.accent}"${c.s.id === selected ? ' aria-current="true"' : ''}><span></span>${esc(short(c.s))}</th>`).join('')}</tr></thead><tbody>
       ${row('Latest', c => fmt(c.sum.last.value, 1))}
-      ${row('Observation month', c => esc(month(c.sum.last.date)))}
+      ${row('Observation month', c => esc(month(c.sum.last.date)) + (PW.stale(c.sum.last.date) ? ' · stale' : ''))}
       ${row('1-month change', c => esc(signed(c.sum.change, 1)))}
       ${row('12-month range', c => fmt(c.sum.low12, 1) + '–' + fmt(c.sum.high12, 1))}
-      ${row('Unusual moves (all history)', c => String(c.sum.flags))}
+      ${row('Unusual moves (all history)', c => esc(c.sum.flags))}
       ${row('Next-month range', c => c.s.forecast ? fmt(c.s.forecast.low, 1) + '–' + fmt(c.s.forecast.high, 1) : esc(c.s.forecast_note || '—'))}
       ${row('Source data age', c => esc(PW.ageText(PW.age(c.sum.last.date))))}
       ${row('Unit', c => esc(c.s.unit))}
     </tbody></table>`;
   }
 
+  function renderFooter() { $('wbFooter').hidden = !state.series.some(isWB); }
+
   function render() {
     if (!state) return;
-    if (!selected || !current()) selected = state.series[0] && state.series[0].id;
+    const list = inTab();
+    if (!selected || !current() || (tab !== 'all' && current().market !== tab)) {
+      const first = groups(list)[0];
+      selected = first ? first[0].id : (state.series[0] && state.series[0].id);
+    }
     $('run').disabled = state.running;
     $('run').textContent = state.running ? 'Refreshing…' : 'Refresh sources';
-    renderEvidence(); renderPulse(); renderDetail(); renderMatrix();
+    renderTabs(); renderEvidence(); renderPulse(); renderDetail(); renderMatrix(); renderFooter();
   }
 
   async function poll() {
@@ -137,6 +215,7 @@
       if (!Array.isArray(next.series)) throw Error('Invalid state');
       if (next.events.length) lastEvent = next.events.at(-1).id;
       const changed = !state || JSON.stringify([next.series, next.running, next.asof]) !== JSON.stringify([state.series, state.running, state.asof]);
+      if (state && next.asof !== state.asof) { full.clear(); pending.clear(); }
       state = next;
       if (notice) $('notice').textContent = notice;
       if (changed) render();
@@ -145,12 +224,36 @@
     } finally { polling = false; }
   }
 
-  $('pulse').addEventListener('click', e => {
-    const card = e.target.closest('.card');
-    if (!card) return;
-    selected = card.dataset.id;
-    $('records').innerHTML = '<span class="empty">Retrieval times, runs and revisions for the selected series.</span>';
+  function clearRecords() { $('records').innerHTML = '<span class="empty">Retrieval times, runs and revisions for the selected series.</span>'; }
+
+  function selectTab(key, focus) {
+    if (!TABS.some(t => t[0] === key)) return;
+    const before = selected;
+    tab = key;
     render();
+    if (selected !== before) clearRecords();
+    if (focus) $('tab-' + key).focus();
+  }
+
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[role="tab"]'); if (b) selectTab(b.dataset.tab, false); });
+  $('tabs').addEventListener('keydown', e => {
+    const i = TABS.findIndex(t => t[0] === tab);
+    const to = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1}[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    selectTab(TABS[(to + TABS.length) % TABS.length][0], true);
+  });
+  $('pulse').addEventListener('click', e => {
+    const c = e.target.closest('.card');
+    if (!c || c.dataset.id === selected) return;
+    selected = c.dataset.id;
+    clearRecords();
+    render();
+  });
+  $('facts').addEventListener('click', e => {
+    if (!e.target.closest('#retry') || !selected) return;
+    pending.delete(cacheKey(selected));
+    renderDetail();
   });
   $('run').addEventListener('click', async () => {
     try { await api('/api/run', {}); } catch (e) { $('notice').textContent = e.message; }

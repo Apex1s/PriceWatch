@@ -53,7 +53,7 @@
   - Tests: 40 Python, 14 JS, all passing. Usage at the end: 5-hour 2%, weekly 36%.
 
 ### Next
-1. **Owner decision: unusual-move method for long series.** v1.1 compares each move with the mean absolute change over all earlier history, so on 1960–2026 series (e.g. Brent: typical 2.3 $/bbl from decades at ~$2–30) most recent months get flagged. Proposal for v1.2: percentage moves against a trailing 60-month typical error. Needs a methodology update and the owner's OK before code.
+1. **Owner decision: method v1.2 draft** (`specs/methodology.txt`, branch `docs/method-v1.2`): flag a month when its percentage change is more than 3× the mean absolute percentage change of the 60 earlier months. Measured on 74 series: recent months flagged 16.7% → 3.5%; series with 6+ recent flags 20 → 0. Fertilizer indexes also lose some flags. On approval: change `analytics_pw.unusual_moves`, its tests, the flag text on the desk, and bump the method label to v1.2.
 2. Owner: review the pages, then merge `feat/market-tabs` (contains every branch above).
 3. Refresh the knowledge graph (`/graphify . --update`): the old workstation nodes (`port.js`, `app.js`) are gone and the new pages are not in it yet.
 4. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.

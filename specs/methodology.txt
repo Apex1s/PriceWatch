@@ -17,3 +17,15 @@ Audit records retain source definition, local first-seen time, run ID and SHA-25
 
 Governance
 Local research tool, not intended for contract settlement; no IOSCO compliance claim. Record corrections, rationale, conflicts and proposed method changes before releasing a new version. Do not silently overwrite historical records. Review source rights and complaints handling before public launch.
+
+Unusual moves, v1.2 DRAFT (proposed 2026-12-08; v1.1 above stays in force until the owner approves)
+Why: v1.1 measured the typical move in price units over all earlier history. On series that start in 1960 (World Bank Pink Sheet, spec G5) that history includes decades of much lower prices, so the typical move is far too small for today: Brent's typical move came out at 2.3 $/bbl, and 16.7% of all recent months were flagged.
+Rule: a month is flagged when its one-month percentage change is more than 3 times the typical monthly percentage change. Percentage change: (this month / previous month - 1) x 100. Typical change: the mean absolute percentage change over the 60 most recent earlier one-month changes of the same series (fewer if the series is shorter; at least 11 are required). As in v1.1: only earlier months are used, so a flag never depends on later data; changes across a gap are not counted; flags label, never remove or adjust, an observation; no cause is attached. The factor 3 is unchanged (owner's choice in v1.1).
+Each flag records: the change in the series' own unit, the percentage change, the typical percentage change, and the ratio between them.
+Measured on the official monthly file of 2 December 2026 plus the four BLS series (74 series), counting months from Dec 2024 to Nov 2026:
+  v1.1 (absolute, all history)          8188 flags in total; 16.7% of recent months flagged; 20 series with 6 or more recent flags
+  absolute, trailing 60 months          3951 flags; 5.0% of recent months; 4 series
+  percentage, all history               4437 flags; 5.4% of recent months; 4 series
+  v1.2 (percentage, trailing 60 months) 3043 flags; 3.5% of recent months; no series
+Examples, recent flags v1.1 -> v1.2: Gold 19 -> 3, Urea 11 -> 2, Brent 9 -> 4, Wheat US HRW 3 -> 0, U.S. PPI Phosphates 2 -> 0.
+Effect on the fertilizer series: fewer recent flags on the BLS indexes as well (Phosphates loses both of its recent flags). Flags on the existing seed change; observations, revisions and forecasts do not.

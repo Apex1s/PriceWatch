@@ -81,8 +81,12 @@
 
 - `feat/dark-ground` (with `feat/guide-page`) merged into `main` (`ebd7d71`, owner request); all tests pass on `main`. Not pushed.
 
+- **Run replay** on `feat/ops-replay` (owner asked for "a simulation of the agents' work and the flows"; PW3 allows only reported events, so it is a replay of real runs; spec in `specs/design.md`). Replay panel under the scene: pick a run, pace (event by event, real time, ×4), Play/Pause/Restart/Back to live. Stations take the replayed states, each reported handoff lights its pipe segment, a granule carries it and the cargo ("Source batch", "Validated history"…) is written over the pipe; a ticker lists replayed events with the run clock. Live runs stop the replay. Helpers `PW.replayPlan` and `PW.replayState` tested. Checked in the browser on a scratch database on both grounds.
+- **Fix** (shipped in `ebd7d71`, found during this check): the light `--surface`/`--surface-hi` tokens referred to themselves, so in the light ground panels lost their card tint and handing-off dots drew black. Restored.
+- Tests: 52 Python, 18 JS, all passing.
+
 ### Next
-1. Refresh the knowledge graph (`/graphify . --update`): new `web/guide.*` and `web/ground.js`.
+1. Refresh the knowledge graph (`/graphify . --update`): new `web/guide.*`, `web/ground.js`, replay.
 2. Check the desk at phone width.
 3. A4 (optional, needs a spec change): delete a rule, "at or below" alerts.
 3. A4 (optional): delete a rule, "at or below" alerts.

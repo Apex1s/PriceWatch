@@ -6,7 +6,7 @@
   --ground: #F4EFE4; --ground-deep: #EAE2D2; --loam: #2A211A; --ink: #3B2A1E; --ink-soft: #6B5A4A;
   --line: #D8CDB8; --flag: #B5523B; --band: rgba(107, 142, 78, .25); --band-line: #6B8E4E;
   --accent: #C9A66B; --accent-deep: #8A6A3B;
-  --surface: var(--surface); --surface-hi: var(--surface-hi); --tint: #FFF8E8; --idle: #B9AC95; --done-ink: #4E6B38; --header: #2A211A;
+  --surface: #FBF8F1; --surface-hi: #FFFDF8; --tint: #FFF8E8; --idle: #B9AC95; --done-ink: #4E6B38; --header: #2A211A;
   --o1: #3F5E73; --o2: #7A4E8C; --o3: #8A6A3B; --o4: #4F5A20;
   color-scheme: light;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;

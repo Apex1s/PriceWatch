@@ -101,3 +101,25 @@
   background: #FBF8F1; color: #3B2A1E; color-scheme: light;
 }
 :root[data-ground="dark"] .scene * { --accent-ink: var(--accent-deep); }
+
+/* Run replay (design: run replay). Flows: lit pipe segments, cargo labels, travelling granules. */
+.flow { stroke: var(--accent); stroke-width: 8; stroke-linecap: round; fill: none; opacity: .9; transition: opacity .987s; }
+.flow.past { opacity: .35; }
+.cargo { font: 600 11px var(--sans); text-anchor: middle; fill: var(--accent-deep); paint-order: stroke; stroke: #FBF8F1; stroke-width: 4px; transition: opacity .987s; }
+.cargo.past { opacity: .55; }
+.pellet { fill: var(--accent-deep); stroke: #FBF8F1; stroke-width: 2; }
+.replay-mark rect { fill: var(--loam, #2A211A); opacity: .88; }
+.replay-mark text { font: 700 12px var(--sans); letter-spacing: .13em; fill: #F4EFE4; }
+.replay-controls { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; }
+.replay-controls label { display: flex; flex-direction: column; gap: var(--s1); font-size: 13px; color: var(--ink-soft); }
+.replay-controls select { font: 14px var(--sans); color: var(--ink); background: var(--surface-hi); border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s2); max-width: 260px; }
+.replay-track { position: relative; height: 5px; background: var(--ground-deep); margin: var(--s4) 0 var(--s2); border-radius: 3px; overflow: hidden; }
+.replay-track i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--accent); }
+.replay-clock { margin: 0; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.ticker { list-style: none; margin: var(--s3) 0 0; padding: 0; font-size: 13px; max-height: 144px; overflow: auto; }
+.ticker li { display: grid; grid-template-columns: 55px 89px 1fr; gap: var(--s3); padding: var(--s1) 0; border-top: 1px solid var(--line); }
+.ticker time { font: 12px/1.618 var(--mono); color: var(--ink-soft); }
+.ticker b { font: 700 14px var(--serif); }
+.ticker .handoff span { color: var(--accent-ink); font-weight: 600; }
+.ticker .error span { color: var(--flag); }
+@media (max-width: 860px) { .ticker li { grid-template-columns: 55px 1fr; } .ticker li span { grid-column: 1 / -1; } }

@@ -1,0 +1,32 @@
+/* PriceWatch brief and guide (screen 4). Builds on desk.css: golden ratio, Fibonacci spacing, field palettes. */
+.toc { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); font-size: 14px; }
+.toc a { color: var(--ink); text-decoration: none; border-bottom: 2px solid var(--accent); padding-bottom: 2px; }
+section > .head a { font-size: 14px; }
+.lede { margin: 0 0 var(--s4); color: var(--ink-soft); max-width: 61.8ch; }
+.split { display: grid; grid-template-columns: 61.8fr 38.2fr; gap: var(--s5); align-items: start; }
+.split aside { display: flex; flex-direction: column; gap: var(--s4); }
+.panel h3 { font-size: 18px; margin: 0 0 var(--s2); }
+.plain { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.plain li { padding: var(--s1) 0 var(--s1) var(--s3); border-left: 3px solid var(--c, var(--line)); margin-bottom: var(--s1); }
+.bgroup { margin-bottom: var(--s5); }
+.bgroup h3 { font: 700 var(--t1) var(--sans); margin: 0 0 var(--s2); }
+.bgroup tbody th { text-align: left; font: 600 14px var(--sans); color: var(--ink); border-left: var(--s1) solid var(--c); padding-left: var(--s3); }
+.bgroup td { white-space: nowrap; }
+.bgroup td.u { color: var(--ink-soft); font-size: 13px; text-align: left; }
+.prose h3 { font-size: 18px; margin: var(--s4) 0 var(--s2); }
+.prose > div > h3:first-child { margin-top: 0; }
+.prose p { margin: 0; max-width: 61.8ch; }
+.faq details { border-bottom: 1px solid var(--line); padding: var(--s3) 0; max-width: 89ch; }
+.faq summary { font: 700 18px var(--serif); cursor: pointer; }
+.faq p { margin: var(--s2) 0 0; color: var(--ink); }
+.citations { display: grid; grid-template-columns: repeat(auto-fit, minmax(377px, 1fr)); gap: var(--s4); }
+.citations .panel { border-top: var(--s1) solid var(--c, var(--accent)); }
+.citations h3 { font-size: 18px; margin: 0 0 var(--s2); }
+.citations p { margin: 0 0 var(--s2); font-size: 14px; }
+.citations details { font-size: 13px; color: var(--ink-soft); }
+.citations summary { cursor: pointer; }
+.licensed-note { color: var(--flag); }
+@media (max-width: 860px) {
+  .split { grid-template-columns: 1fr; }
+  .citations { grid-template-columns: 1fr; }
+}

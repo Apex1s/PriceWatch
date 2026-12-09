@@ -12,7 +12,7 @@ class APITest(unittest.TestCase):
   self.assertEqual(e.exception.code,403)
  def test_crew(self): self.assertIn(b'The build yard',urlopen(self.url+'/crew').read())
  def test_desk_is_home_with_ops_and_signals_pages(self):
-  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read())
+  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read()); self.assertIn(b'How to read a reference index',urlopen(self.url+'/guide').read())
   with self.assertRaises(HTTPError) as gone: urlopen(self.url+'/workstation')
   self.assertEqual(gone.exception.code,404)
  def test_state_is_light_and_series_has_history(self):

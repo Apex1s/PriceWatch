@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Brief and guide</title>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="guide.css">
+<script defer src="core.js"></script>
+<script defer src="guide.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Market desk</a>
+      <a href="/signals">Signals</a>
+      <a href="/ops">Operations</a>
+      <a href="/guide" aria-current="page">Brief and guide</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap">Weekly brief · how to read · FAQ · sources</p>
+      <h1>Brief and guide</h1>
+      <p>The latest official observation of every series on this computer, what those numbers are and are not, and where each one comes from.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
+  </div>
+
+  <nav class="toc" aria-label="On this page">
+    <a href="#brief">Weekly brief</a><a href="#read">How to read a reference index</a><a href="#faq">FAQ</a><a href="#sources">Sources</a>
+  </nav>
+
+  <section id="brief" aria-labelledby="briefTitle">
+    <div class="head"><div><p class="cap" id="briefDate">Weekly brief</p><h2 id="briefTitle">Weekly brief</h2></div><a href="/brief">Plain-text brief</a></div>
+    <p class="lede">Latest available observations; these are not weekly price changes. Each series stays in its own unit and is never averaged with another.</p>
+    <div class="split">
+      <div id="briefGroups"></div>
+      <aside>
+        <div class="panel"><h3>Unusual in the latest month</h3><ul id="briefFlagged" class="plain"></ul></div>
+        <div class="panel"><h3>Source data more than 3 months old</h3><ul id="briefStale" class="plain"></ul></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="read" aria-labelledby="readTitle">
+    <div class="head"><div><p class="cap">Guide</p><h2 id="readTitle">How to read a reference index</h2></div></div>
+    <div class="split prose">
+      <div>
+        <h3>An index is not a price</h3>
+        <p>The four U.S. producer price indexes from the Bureau of Labor Statistics are levels against a base period (1982 = 100). A reading of 387.6 means prices on that basis stand at about 3.9 times their 1982 average. It is not a dollar amount, a tonne price or an offer.</p>
+        <h3>Read the unit and the basis first</h3>
+        <p>Every series shows its unit and basis: U.S. domestic producer prices, a World Bank monthly average in $/mt, or a licensed assessment fob Morocco. PriceWatch never converts currencies, units, grades or delivery points, so two series are only comparable when their basis says so.</p>
+        <h3>The date is the observation month</h3>
+        <p><code>2026-10-01</code> means October 2026, not the day it was published or retrieved. The desk shows how old the source data is separately from when PriceWatch last refreshed.</p>
+      </div>
+      <div>
+        <h3>Change</h3>
+        <p>Change is the difference between the last two available observations, in the series' own unit, with the percentage beside it. Missing months are not filled in.</p>
+        <h3>Unusual moves</h3>
+        <p>A month is flagged when its percentage change is more than 3 times the typical change of the 60 earlier months (method v1.2). A flag labels a move; it never removes or adjusts the number and never names a cause.</p>
+        <h3>Forecast and interval</h3>
+        <p>The forecast is one month ahead. Its interval comes from the errors the method actually made in earlier months, checked against a simple "no change" forecast. When history is too short or has gaps, the desk says why instead of guessing.</p>
+        <h3>Revisions</h3>
+        <p>Publishers revise recent months. PriceWatch keeps every version it has seen in the audit trail on the desk.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq" aria-labelledby="faqTitle">
+    <div class="head"><div><p class="cap">Questions</p><h2 id="faqTitle">FAQ</h2></div></div>
+    <div class="faq">
+      <details><summary>Why is the latest value weeks or months old?</summary><p>Official series are published after the month ends: BLS indexes about two weeks later, the World Bank Pink Sheet early in the following month. PriceWatch shows the newest observation the source has published, with its age.</p></details>
+      <details><summary>Why does PriceWatch never explain why a price moved?</summary><p>The sources record observations, not causes. Without independent evidence, any explanation would be a guess, so the desk, the brief and the assistant give none.</p></details>
+      <details><summary>Can I average or compare two series?</summary><p>PriceWatch does not average across series. Nitrogenates and phosphates are sub-groups of fertilizer materials, not separate markets to add up. Compare only series whose unit and basis match.</p></details>
+      <details><summary>Why is there no forecast for a series?</summary><p>The forecast needs enough consecutive months to be tested against earlier months. The series detail states the reason: a gap, too little history or a repeated month.</p></details>
+      <details><summary>When do I get an alert?</summary><p>On <a href="/signals">Signals</a>, an alert is recorded once when the latest observation is at or above your level, and again only after it has dropped below and crossed back. Alerts are not trading signals.</p></details>
+      <details><summary>Where is my data kept, and can I share it?</summary><p>Everything stays in the <code>data</code> folder on this computer; PriceWatch listens only on this computer. BLS data is public domain with attribution. World Bank data is for local, non-commercial use: ask the World Bank in writing before any team or commercial use. Licensed files are for your own use: do not share.</p></details>
+      <details><summary>Does it refresh while the computer sleeps?</summary><p>No. PriceWatch refreshes once a day while it is running and on demand from the operations room. There is no uptime promise when the computer sleeps.</p></details>
+    </div>
+  </section>
+
+  <section id="sources" aria-labelledby="sourcesTitle">
+    <div class="head"><div><p class="cap">Full citations</p><h2 id="sourcesTitle">Sources</h2></div><a href="/methodology">Methodology</a></div>
+    <div id="citations" class="citations"></div>
+  </section>
+
+  <footer>
+    <p>Forecasts, flags and calculations are PriceWatch outputs, not publications of the source agencies. Source: U.S. Bureau of Labor Statistics, Producer Price Index. Local workstation only.</p>
+    <p id="wbFooter" hidden>World Bank Commodity Price Data (the Pink Sheet). The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, <a href="https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets" rel="noreferrer" target="_blank">Legal</a>. Local, single-user, non-commercial use only.</p>
+    <p id="licFooter" class="licensed-note" hidden>Licensed data: for your own use, do not share. Imported privately from files you hold; PriceWatch never fetches or sends them anywhere.</p>
+  </footer>
+</main>
+</body>
+</html>

@@ -60,3 +60,11 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 - Colours are tokens on `:root` (ground, surface, ink, line, flag, band, forecast inks); the dark ground redefines them under `:root[data-ground="dark"]`. Field accents keep their hues; text and lines drawn in a field colour use the light accent on the dark ground so they stay readable.
 - The operations-room scene stays a parchment map on both grounds (it is an illustration), so its stations read the same.
 - Meaning never changes with the ground: flag is still Sylvite red, forecast still Young barley, direction still arrows and signs.
+
+## Operations room: run replay (2026-12-09, owner request: "see a simulation of the agents' work and the flows")
+PW3 allows only reported events, so the "simulation" is a **replay of a real run**, never invented activity.
+- A Replay panel under the scene: choose a run from the events held, a pace (event by event, about 1.2 s each; real time; real time ×4), then Play, Pause, Restart, Back to live.
+- While replaying, the scene is marked REPLAY with the run id and the run's own clock (time since its first event). Stations take the state of the replayed events; captions show the replayed messages.
+- Flows: each reported handoff lights the pipe segment from its station to the named next station, a granule travels it, and the payload named in the handoff ("Source batch", "Validated history", …) is written over the pipe. Segments already travelled stay faintly lit until the replay ends. A ticker lists the replayed events as they arrive, with the cargo counts the stations reported.
+- Live always wins: if a live run starts, the replay stops and the room returns to live. Back to live (or the end of the replay plus a click) restores the live view; when nothing is replaying, idle stations stay idle.
+- Reduced motion: no travelling granule; states, segments and labels still change step by step.

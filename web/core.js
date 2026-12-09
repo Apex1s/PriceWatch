@@ -31,6 +31,14 @@ const PW = (() => {
       if(!out.has(key))out.set(key,{publisher,license:wb?lic.split(' Underlying sources:')[0]:lic,link:link(s.source_url),series:[],underlying:new Map()});
       const c=out.get(key);c.series.push(s.name||id);if(wb){for(const u of (lic.split(' Underlying sources: ')[1]||'').split(';').map(x=>x.trim())){const k=u.replace(/\.+$/,'').toLowerCase();if(k&&k!=='not stated'&&!c.underlying.has(k))c.underlying.set(k,u.replace(/\.{2,}$/,'.').replace(/(\b\w{4,})\.$/,'$1'));}}}
     return [...out.values()].map(c=>({...c,underlying:[...c.underlying.values()].sort()}));}
-  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,MARKETS};
+  // Ops room replay (design: run replay). Play times for one run's reported events; 'step' spaces them evenly, 'real' keeps their timestamps.
+  function replayPlan(events,run,mode='step',speed=1,gap=1200){const mine=ordered((events||[]).filter(e=>e&&e.run===run));if(!mine.length)return [];const t=e=>Date.parse(e.ts),t0=t(mine[0]);let prev=0;
+    return mine.map((e,i)=>{let at=mode==='real'?Math.max(0,(t(e)-t0)/Math.max(1,speed)):i*gap;if(!Number.isFinite(at))at=prev;at=Math.max(prev,at);prev=at;return {event:e,at,clock:Number.isFinite(t(e)-t0)?t(e)-t0:0};});}
+  // Replay state at play time `at`: events shown so far, each station's state, handoffs travelled. After the last event, stations settle as in a stopped run.
+  function replayState(plan,at,ids){const shown=plan.filter(p=>p.at<=at).map(p=>p.event),done=plan.length>0&&shown.length===plan.length,states={};
+    for(const id of ids){const mine=shown.filter(e=>e.agent===id),last=mine.at(-1);states[id]=!last?'idle':done?(mine.some(e=>e.status==='error')?'error':'idle'):(last.status==='handoff'?'handoff':last.status==='start'?'start':last.status==='error'?'error':'done');}
+    const flows=shown.filter(e=>e.status==='handoff').map(e=>({from:e.agent,to:target(e,ids),cargo:String(e.message||'').split('→')[0].trim()})).filter(f=>f.to);
+    return {shown,states,flows,done,clock:shown.length?plan[shown.length-1].clock:0,total:plan.length?plan.at(-1).clock:0};}
+  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS};
 })();
 if(typeof module!=='undefined') module.exports=PW;

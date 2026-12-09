@@ -117,8 +117,10 @@
       <!-- Handoff lane: drawn between stations; only reported handoffs move along it -->
       <path class="pipe" d="M89 288H850"/>
       <path class="lane" d="M89 288H850"/>
+      <g id="flows" aria-hidden="true"></g>
       <circle id="granule" r="7" cy="288" cx="89" visibility="hidden"/>
       <g id="stations"></g>
+      <g id="replayMark" class="replay-mark" visibility="hidden" aria-hidden="true"><rect x="13" y="13" width="377" height="34" rx="5"/><text id="replayText" x="26" y="35">REPLAY</text></g>
     </svg>
     <div class="legend" aria-hidden="true">
       <span><i class="k idle"></i>Idle</span>
@@ -129,6 +131,22 @@
       <span class="aside">Scenery is illustration; only station states come from reported events.</span>
     </div>
   </div>
+
+  <section class="stages-wrap replay" aria-labelledby="replayTitle">
+    <div class="head"><div><p class="cap" id="replayCap">Reported events only · never invented</p><h2 id="replayTitle">Replay a run</h2></div></div>
+    <div class="panel replay-panel">
+      <div class="replay-controls">
+        <label>Run <select id="replayRun"></select></label>
+        <label>Pace <select id="replayPace"><option value="step">Event by event</option><option value="real">Real time</option><option value="real4">Real time ×4</option></select></label>
+        <button id="replayPlay" type="button">Play</button>
+        <button id="replayRestart" type="button" disabled>Restart</button>
+        <button id="replayLive" type="button" disabled>Back to live</button>
+      </div>
+      <div class="replay-track" aria-hidden="true"><i id="replayBar"></i></div>
+      <p class="replay-clock" id="replayClock" role="status">Watch a past run travel the route: each station lights as it reported, and each handoff carries its cargo along the pipe.</p>
+      <ol class="ticker" id="ticker"></ol>
+    </div>
+  </section>
 
   <section class="stages-wrap" aria-labelledby="stagesTitle">
     <div class="head"><div><p class="cap" id="stagesCap">Latest run</p><h2 id="stagesTitle">Stage by stage</h2></div></div>

@@ -16,6 +16,7 @@
   const GLYPH = {unknown: '?', idle: '', start: '', handoff: '→', done: '✓', error: '!'};
   const STATUS = new Set(['start', 'handoff', 'done', 'error']);
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let replay = null; // {run, plan, at, playing, last, state} while a past run is replayed
   let events = [], running = false, online = false, received = false, cursor = null, polling = false, busy = false, selected = '', queue = [], moving = false, message = '';
 
   const when = ts => { const d = new Date(ts); return Number.isFinite(d.getTime()) ? d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : esc(ts); };
@@ -43,7 +44,7 @@
 
   function select(id) { selected = selected === id ? '' : id; render(); }
 
-  function statuses() { return Object.fromEntries(IDS.map(id => [id, PW.worker(events, id, running, online)])); }
+  function statuses() { return replay ? replay.state.states : Object.fromEntries(IDS.map(id => [id, PW.worker(events, id, running, online)])); }
 
   function renderStations(st) {
     for (const s of STATIONS) {
@@ -51,8 +52,8 @@
       g.setAttribute('class', 'st ' + k); g.setAttribute('aria-pressed', pressed);
       g.setAttribute('aria-label', `${s.name} station, ${LABEL[k]}. Show its events.`);
       g.querySelector('.glyph').textContent = GLYPH[k]; g.querySelector('.stat').textContent = LABEL[k].toUpperCase();
-      const last = events.findLast(e => e.agent === s.id);
-      const run = events.at(-1)?.run, now = last && last.run === run && k !== 'idle' && k !== 'unknown' ? last.message : '';
+      const src = replay ? replay.state.shown : events, last = src.findLast(e => e.agent === s.id);
+      const run = src.at(-1)?.run, now = last && last.run === run && k !== 'idle' && k !== 'unknown' ? last.message : '';
       g.querySelector('.msg').textContent = now.length > 26 ? now.slice(0, 25) + '…' : now;
       g.querySelector('.msg').setAttribute('aria-hidden', 'true');
       s.card.className = 'crew ' + k; s.card.setAttribute('aria-pressed', pressed);
@@ -82,7 +83,8 @@
       item('Events held', String(events.length)),
     ].join('');
     let text;
-    if (message) text = message;
+    if (replay) text = `Replaying run ${replay.run} from its reported events${replay.state.done ? ' · finished' : ''}. Back to live returns to the live view.`;
+    else if (message) text = message;
     else if (!received) text = online ? 'Loading events…' : 'Coordinator unavailable. Start PriceWatch and keep this page open.';
     else if (!run) text = 'No runs recorded yet. Every station is idle.';
     else if (running) { const busyNow = STATIONS.filter(s => st[s.id] === 'start').map(s => s.name); text = `Run ${run} in progress${busyNow.length ? ': ' + busyNow.join(', ') + ' working.' : '.'}`; }
@@ -139,8 +141,76 @@
     if ($('history')._view !== view) { $('history').innerHTML = view; $('history')._view = view; }
   }
 
+  // ---- Run replay: a past run's reported events, re-played on the scene with their flows. ----
+  const PACE = {step: ['step', 1], real: ['real', 1], real4: ['real', 4]};
+  const clockText = ms => { const t = Math.max(0, ms) / 1000; return t < 60 ? t.toFixed(1) + ' s' : Math.floor(t / 60) + ' min ' + (t % 60).toFixed(0).padStart(2, '0') + ' s'; };
+  function runs() { const seen = []; for (const e of events) if (!seen.includes(e.run)) seen.push(e.run); return seen.reverse(); }
+  function renderRunPicker() {
+    const list = runs(), sel = $('replayRun'), keep = sel.value;
+    const view = list.map(r => { const first = events.find(e => e.run === r), bad = events.some(e => e.run === r && e.status === 'error'); return `<option value="${esc(r)}">${esc(day(first.ts))} · ${esc(r)}${bad ? ' · error' : ''}</option>`; }).join('');
+    if (sel._view !== view) { sel.innerHTML = view; sel._view = view; if (list.includes(keep)) sel.value = keep; }
+    sel.disabled = !!replay; $('replayPace').disabled = !!replay && replay.playing;
+    $('replayPlay').disabled = !list.length || running;
+    $('replayPlay').textContent = replay && replay.playing ? 'Pause' : replay && !replay.state.done ? 'Resume' : 'Play';
+    $('replayRestart').disabled = !replay; $('replayLive').disabled = !replay;
+  }
+  function flowLayer(state) {
+    const g = $('flows'); g.textContent = '';
+    if (!state) return;
+    state.flows.forEach((f, i) => {
+      const a = byId[f.from].x, b = byId[f.to].x, past = i < state.flows.length - 1 || state.done ? ' past' : '';
+      svg('path', {class: 'flow' + past, d: `M${a} ${Y}H${b}`}, g);
+      svg('text', {class: 'cargo' + past, x: (a + b) / 2, y: Y - 17}, g).textContent = f.cargo;
+    });
+  }
+  function travel(f, ms) {
+    if (reduced.matches || document.hidden) return;
+    const a = byId[f.from].x, b = byId[f.to].x, p = svg('circle', {class: 'pellet', r: '7', cy: Y, cx: a}, $('flows').parentNode), t0 = performance.now(), D = Math.max(377, Math.min(987, ms));
+    $('flows').parentNode.insertBefore(p, $('stations'));
+    (function step(t) { const k = Math.min(1, (t - t0) / D), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; p.setAttribute('cx', a + (b - a) * e); if (k < 1 && replay) requestAnimationFrame(step); else p.remove(); })(t0);
+  }
+  function renderReplay() {
+    $('replayMark').setAttribute('visibility', replay ? 'visible' : 'hidden');
+    flowLayer(replay && replay.state);
+    if (!replay) { $('replayBar').style.width = '0'; $('ticker').innerHTML = ''; return; }
+    const s = replay.state, n = s.shown.length, total = replay.plan.length;
+    $('replayText').textContent = `REPLAY · ${replay.run} · ${clockText(s.clock)} / ${clockText(s.total)}`;
+    $('replayBar').style.width = (total ? n / total * 100 : 0) + '%';
+    const errs = s.shown.filter(e => e.status === 'error').length;
+    $('replayClock').textContent = `Run clock ${clockText(s.clock)} of ${clockText(s.total)} · event ${n} of ${total} · ${s.flows.length} handoff${s.flows.length === 1 ? '' : 's'}${errs ? ' · ' + errs + ' error' + (errs > 1 ? 's' : '') : ''}${s.done ? ' · replay finished' : replay.playing ? '' : ' · paused'}`;
+    const view = s.shown.slice().reverse().map((e, i) => `<li class="${STATUS.has(e.status) ? e.status : ''}"><time>+${clockText(replay.plan[n - 1 - i].clock)}</time><b>${esc(byId[e.agent]?.name || e.agent)}</b><span>${esc(e.status)} · ${esc(e.message)}</span></li>`).join('');
+    if ($('ticker')._view !== view) { $('ticker').innerHTML = view; $('ticker')._view = view; }
+  }
+  function tick(now) {
+    if (!replay || !replay.playing) return;
+    replay.at += now - replay.last; replay.last = now;
+    const before = replay.state.shown.length, state = PW.replayState(replay.plan, replay.at, IDS);
+    if (state.shown.length !== before) {
+      const fresh = state.flows.slice(replay.state.flows.length);
+      replay.state = state;
+      fresh.forEach(f => { const i = replay.plan.findIndex(p => p.event.status === 'handoff' && p.event.agent === f.from && p.at <= replay.at), next = replay.plan[Math.min(replay.plan.length - 1, i + 1)]; travel(f, next ? next.at - replay.plan[i].at : 987); });
+      if (state.done) replay.playing = false;
+      render();
+    }
+    if (replay.playing) requestAnimationFrame(tick);
+  }
+  function startReplay() {
+    const run = $('replayRun').value, [mode, speed] = PACE[$('replayPace').value] || PACE.step, plan = PW.replayPlan(events, run, mode, speed);
+    if (!plan.length) return;
+    replay = {run, plan, at: -1, playing: true, last: performance.now(), state: PW.replayState(plan, -1, IDS)};
+    message = ''; render(); requestAnimationFrame(tick);
+  }
+  function stopReplay(note) { replay = null; message = note || ''; render(); if (note) setTimeout(() => { if (message === note) { message = ''; render(); } }, 6765); }
+  $('replayPlay').addEventListener('click', () => {
+    if (!replay || replay.state.done) return startReplay();
+    replay.playing = !replay.playing; replay.last = performance.now(); render(); if (replay.playing) requestAnimationFrame(tick);
+  });
+  $('replayRestart').addEventListener('click', startReplay);
+  $('replayLive').addEventListener('click', () => stopReplay());
+
   function render() {
     const st = statuses();
+    renderRunPicker(); renderReplay();
     renderHistory();
     renderStations(st); renderLog(); renderStrip(st); renderStages(st);
     $('run').disabled = !online || running || busy;
@@ -172,7 +242,8 @@
       events = PW.merge(events, n.events, 500);
       cursor = events.reduce((m, e) => Math.max(m, Number(e.id) || 0), cursor || 0);
       running = n.running; online = received = true;
-      if (fresh.length) { queue = queue.concat(fresh).slice(-5); animate(); }
+      if (running && replay) stopReplay('Replay stopped: a live run started. Live always wins.');
+      if (fresh.length && !replay) { queue = queue.concat(fresh).slice(-5); animate(); }
     } catch { online = false; }
     finally { polling = false; render(); }
   }

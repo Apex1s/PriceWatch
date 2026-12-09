@@ -85,8 +85,9 @@
 - **Fix** (shipped in `ebd7d71`, found during this check): the light `--surface`/`--surface-hi` tokens referred to themselves, so in the light ground panels lost their card tint and handing-off dots drew black. Restored.
 - Tests: 52 Python, 18 JS, all passing.
 
+- Knowledge graph refreshed on `chore/graph-refresh-2` (incremental): 398 nodes, 752 edges, 21 communities (was 307 / 558 / 16). 18 code files by AST, 8 docs by one extraction agent (~107k tokens), all read in full. 25 old concept nodes from those docs were replaced under new ids. Health: no dangling or collapsed edges, 1 self-loop.
+
 ### Next
-1. Refresh the knowledge graph (`/graphify . --update`): new `web/guide.*`, `web/ground.js`, replay.
 2. Check the desk at phone width.
 3. A4 (optional, needs a spec change): delete a rule, "at or below" alerts.
 3. A4 (optional): delete a rule, "at or below" alerts.

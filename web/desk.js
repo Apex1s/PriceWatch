@@ -101,7 +101,7 @@
     }).join('');
   }
 
-  const OUTLOOK_INK = ['#3F5E73', '#7A4E8C', '#8A6A3B', '#4F5A20'];
+  const OUTLOOK_INK = ['var(--o1)', 'var(--o2)', 'var(--o3)', 'var(--o4)'];
   const mno = iso => { const [y, m] = iso.split('-').map(Number); return y * 12 + m - 1; };
   const wno = iso => { const [y, m, d] = iso.split('-').map(Number); return y * 12 + m - 1 + (d - 1) / 31; };
   const mdate = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`;
@@ -126,24 +126,24 @@
     const x = n => L + (n - start) * (W - L - R) / Math.max(1, end - start), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
     const line = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const idx = new Map(p.map((q, i) => [q.date, i]));
-    const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D8CDB8"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6B5A4A">${fmt(v, 0)}</text>`; }).join('');
-    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(mno(f.date))}" cy="${y(p[i].value)}" r="5" fill="#B5523B" stroke="#FBF8F1" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
+    const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${fmt(v, 0)}</text>`; }).join('');
+    const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(mno(f.date))}" cy="${y(p[i].value)}" r="5" fill="var(--flag)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
     const area = rg.length > 1 ? `<path d="${rg.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.high).toFixed(1)}`).join('')}${rg.slice().reverse().map(q => `L${x(mno(q.date)).toFixed(1)},${y(q.low).toFixed(1)}`).join('')}Z" fill="var(--accent)" opacity=".18"><title>Published low–high range by month</title></path>` : '';
     const wline = wk.length > 1 ? `<path d="${wk.map((q, i) => `${i ? 'L' : 'M'}${x(wno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1" opacity=".8"/>` : '';
     const ahead = shown.map((o, k) => { const c = OUTLOOK_INK[k % OUTLOOK_INK.length]; return `<path d="${line(o.points)}" fill="none" stroke="${c}" stroke-width="1.6" stroke-dasharray="6 4"/>` +
       o.points.map(q => `<circle cx="${x(mno(q.date))}" cy="${y(q.value)}" r="2.2" fill="${c}"><title>${esc(o.name)} forecast, ${esc(month(q.date))}: ${fmt(q.value, 1)}</title></circle>`).join(''); }).join('');
-    const band = fc ? `<rect x="${x(fcAt) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="rgba(107,142,78,.25)" stroke="#6B8E4E"><title>PriceWatch ${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(fcAt)}" cy="${y(fc.prediction)}" r="3.5" fill="#6B8E4E"/><line x1="${x(last)}" x2="${x(fcAt)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="#6B8E4E" stroke-dasharray="3 3"/>` : '';
+    const band = fc ? `<rect x="${x(fcAt) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="var(--band)" stroke="var(--band-line)"><title>PriceWatch ${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(fcAt)}" cy="${y(fc.prediction)}" r="3.5" fill="var(--band-line)"/><line x1="${x(last)}" x2="${x(fcAt)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="var(--band-line)" stroke-dasharray="3 3"/>` : '';
     const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}${shown.length ? ', with ' + shown.length + ' publisher forecasts' : ''}">
-      ${grid}${area}${wline}<path d="${line(p)}" fill="none" stroke="var(--accent-deep)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
-      <text x="${L}" y="${H - 8}" font-size="11" fill="#6B5A4A">${esc(month(p[0].date))}</text>
-      <text x="${x(last)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="${end - last >= 6 ? 'middle' : 'end'}">${esc(month(p.at(-1).date))}</text>
-      ${end - last >= 6 ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="#6B5A4A" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;
+      ${grid}${area}${wline}<path d="${line(p)}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
+      <text x="${L}" y="${H - 8}" font-size="11" fill="var(--ink-soft)">${esc(month(p[0].date))}</text>
+      <text x="${x(last)}" y="${H - 8}" font-size="11" fill="var(--ink-soft)" text-anchor="${end - last >= 6 ? 'middle' : 'end'}">${esc(month(p.at(-1).date))}</text>
+      ${end - last >= 6 ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="var(--ink-soft)" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;
     if (!shown.length && !wk.length && !rg.length) return svg;
-    const key = [`<li><span class="swatch" style="border-color:var(--accent-deep)"></span>${wk.length ? 'Monthly average' : 'Actual'} (${esc(short(s))})</li>`]
+    const key = [`<li><span class="swatch" style="border-color:var(--accent-ink)"></span>${wk.length ? 'Monthly average' : 'Actual'} (${esc(short(s))})</li>`]
       .concat(wk.length ? ['<li><span class="swatch thin" style="border-color:var(--accent)"></span>Weekly assessments</li>'] : [])
       .concat(rg.length ? ['<li><span class="swatch block"></span>Published low–high range</li>'] : [])
       .concat(shown.map((o, k) => `<li><span class="swatch dashed" style="border-color:${OUTLOOK_INK[k % OUTLOOK_INK.length]}"></span>${esc(o.name)} forecast${issue(o) ? ', issued ' + esc(issue(o)) : ''}</li>`))
-      .concat(fc ? ['<li><span class="swatch" style="border-color:#6B8E4E"></span>PriceWatch forecast, next month</li>'] : []);
+      .concat(fc ? ['<li><span class="swatch" style="border-color:var(--band-line)"></span>PriceWatch forecast, next month</li>'] : []);
     return svg + `<ul class="chart-key">${key.join('')}</ul><p class="chart-note">Last three years${shown.length ? ' and the forecast horizon. Publisher forecasts are shown as published in the files you hold; none is adjusted, and no newer issue is available' : ''}.</p>`;
   }
 

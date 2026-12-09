@@ -44,7 +44,7 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 
 ## Open questions for the owner
 1. Approve or change the palette (section 2).
-2. Light ground, dark ground, or both with a switch?
+2. ~~Light ground, dark ground, or both?~~ Both, with a switch (owner, 2026-12-09). See "Dark ground" below.
 3. ~~Operations room scene~~: Moroccan phosphate route, mine to port, harbour kept (owner, 2026-12-08).
 4. Start with the market desk?
 
@@ -54,3 +54,9 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 - A **Stage by stage** panel under the scene shows the latest run: one bar per station from its first start to its last report, placed on the run's time axis, with its duration and its done or error messages. Colours: working, done, error. Built only from reported events and their timestamps.
 - The scout's job now reads "Collects BLS, World Bank and your licensed files".
 - **Run history** (2026-12-08): a stacked bar per run in the events held (up to 21), split by the time scout, audit, analyst and signal took, with a red mark for a run that reported an error, and a line with runs completed, runs with an error and the average duration.
+
+## Dark ground (2026-12-09, owner chose "both with a switch")
+- A "Dark ground" button in the header of every page switches between Parchment (light) and Loam (dark). The choice is remembered in this browser only; with no choice saved the light ground is used, as before.
+- Colours are tokens on `:root` (ground, surface, ink, line, flag, band, forecast inks); the dark ground redefines them under `:root[data-ground="dark"]`. Field accents keep their hues; text and lines drawn in a field colour use the light accent on the dark ground so they stay readable.
+- The operations-room scene stays a parchment map on both grounds (it is an illustration), so its stations read the same.
+- Meaning never changes with the ground: flag is still Sylvite red, forecast still Young barley, direction still arrows and signs.

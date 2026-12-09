@@ -79,9 +79,12 @@
 - **Dark ground switch** on `feat/dark-ground` (from `feat/guide-page`; owner chose "both with a switch" 2026-12-09, recorded in `specs/design.md`). "Dark ground" button in every header; choice kept in this browser only (`localStorage` key `pw.ground`), light by default; `web/ground.js` runs before first paint. Colours moved to tokens with a Loam set; field text and lines use `--accent-ink` (lightened accent on loam); chart greys, flag, band and publisher-forecast inks read from tokens. The ops scene stays a parchment map on both grounds. Checked in the browser on a scratch database: desk, chart, ops room, run history, signals, guide on both grounds; header fits at phone width; no console errors.
 - Tests: 52 Python, 16 JS, all passing.
 
+- `feat/dark-ground` (with `feat/guide-page`) merged into `main` (`ebd7d71`, owner request); all tests pass on `main`. Not pushed.
+
 ### Next
-1. Owner: review, then merge `feat/guide-page` and `feat/dark-ground` (the second holds the first; `feat/ops-run-history` is already on `main`).
+1. Refresh the knowledge graph (`/graphify . --update`): new `web/guide.*` and `web/ground.js`.
 2. Check the desk at phone width.
+3. A4 (optional, needs a spec change): delete a rule, "at or below" alerts.
 3. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked

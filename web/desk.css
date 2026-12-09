@@ -92,7 +92,7 @@ dd { margin: 0; }
 .facts ul { margin: 0; padding-left: var(--s4); font-size: 14px; }
 .facts p { font-size: 14px; margin: 0 0 var(--s2); }
 
-.matrix { overflow-x: auto; }
+.matrix { overflow-x: auto; position: relative; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; background: var(--surface); }
 th, td { padding: var(--s2) var(--s3); border-bottom: 1px solid var(--line); text-align: right; vertical-align: top; }
 th:first-child, td:first-child { text-align: left; color: var(--ink-soft); font-weight: 400; }
@@ -109,7 +109,10 @@ thead th[aria-current] { text-decoration: underline var(--c) 2px; text-underline
 
 @media (max-width: 860px) {
   .intro, .detail { grid-template-columns: 1fr; }
-  nav { display: none; }
+  header .wrap { flex-wrap: wrap; gap: var(--s2) var(--s3); padding-top: var(--s2); padding-bottom: var(--s2); }
+  .brand { flex: 1 0 100%; }
+  header button { padding: var(--s1) var(--s2); font-size: 13px; }
+  nav { order: 3; flex: 1 0 100%; overflow-x: auto; white-space: nowrap; padding-bottom: var(--s1); scrollbar-width: none; }
   h1 { font-size: var(--t2); }
 }
 

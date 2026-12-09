@@ -21,6 +21,16 @@ const PW = (() => {
   function target(event,ids){if(!event||event.status!=='handoff')return null;const to=String(event.message||'').split('→').pop().trim().toLowerCase();return ids.includes(to)?to:null;}
   function signal(series,rule){const sum=series&&series.summary,last=points(series&&series.points).at(-1)||(sum&&sum.last?points([sum.last]).at(-1):null)||null,level=rule&&Number.isFinite(rule.level)?rule.level:null;if(level===null)return {last,level,gap:null,state:'none'};if(!last)return {last,level,gap:null,state:'below'};return {last,level,gap:last.value-level,state:last.value>=level?'above':'below'};}
   function link(raw){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
-  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,MARKETS};
+  // Screen 4: the weekly brief, grouped by market, from each series' summary (latest observations, never averaged across series).
+  function brief(series,today=new Date()){const rows=(series||[]).filter(s=>s&&s.summary&&s.summary.last).map(s=>{const m=s.summary,last=m.last;return {id:s.id,name:s.name,unit:s.unit,market:s.market||'fertilizers-other',last,pct:m.pct,change:m.change,flagged:!!(m.lastFlag&&m.lastFlag.date===last.date),stale:stale(last.date,today),age:age(last.date,today)};});
+    const groups=MARKETS.map(([key,label])=>({key,label,rows:rows.filter(r=>r.market===key)})).filter(g=>g.rows.length);
+    return {groups,flagged:rows.filter(r=>r.flagged),stale:rows.filter(r=>r.stale),count:rows.length,missing:(series||[]).length-rows.length};}
+  // Full citations: one entry per publisher and licence, listing the series it covers. Licensed files carry no web link.
+  function citations(series){const out=new Map();for(const s of series||[]){const id=String(s&&s.id||''),lic=String(s.license||'Licence not stated'),wb=id.startsWith('WB.'),key=wb?'WB':lic;
+      const publisher=id.startsWith('LIC.')?'Licensed file (private)':wb?'World Bank Commodity Price Data (the Pink Sheet)':'U.S. Bureau of Labor Statistics, Producer Price Index';
+      if(!out.has(key))out.set(key,{publisher,license:wb?lic.split(' Underlying sources:')[0]:lic,link:link(s.source_url),series:[],underlying:new Map()});
+      const c=out.get(key);c.series.push(s.name||id);if(wb){for(const u of (lic.split(' Underlying sources: ')[1]||'').split(';').map(x=>x.trim())){const k=u.replace(/\.+$/,'').toLowerCase();if(k&&k!=='not stated'&&!c.underlying.has(k))c.underlying.set(k,u.replace(/\.{2,}$/,'.').replace(/(\b\w{4,})\.$/,'$1'));}}}
+    return [...out.values()].map(c=>({...c,underlying:[...c.underlying.values()].sort()}));}
+  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,MARKETS};
 })();
 if(typeof module!=='undefined') module.exports=PW;

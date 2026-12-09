@@ -73,9 +73,15 @@
 - `feat/ops-room-v2` merged into `main` (`f171d23`).
 - **Run history chart** on `feat/ops-run-history`: one stacked bar per run in the events held, split by station time, error runs marked, with counts and average duration. Built from event timestamps only.
 
+- **Brief and guide** (design screen 4) on `feat/guide-page` (from `main`): new page `/guide` with the weekly brief by market, "how to read a reference index", FAQ and full citations per publisher and licence. Nav link "Brief and guide" on every page replaces "Brief"; `/brief` plain text kept. Helpers `PW.brief` and `PW.citations` tested. Checked in the browser on a scratch copy of the database at desktop and phone width (no horizontal scroll, no console errors); the licensed card was covered by tests only.
+- Tests: 52 Python, 16 JS, all passing.
+
+- **Dark ground switch** on `feat/dark-ground` (from `feat/guide-page`; owner chose "both with a switch" 2026-12-09, recorded in `specs/design.md`). "Dark ground" button in every header; choice kept in this browser only (`localStorage` key `pw.ground`), light by default; `web/ground.js` runs before first paint. Colours moved to tokens with a Loam set; field text and lines use `--accent-ink` (lightened accent on loam); chart greys, flag, band and publisher-forecast inks read from tokens. The ops scene stays a parchment map on both grounds. Checked in the browser on a scratch database: desk, chart, ops room, run history, signals, guide on both grounds; header fits at phone width; no console errors.
+- Tests: 52 Python, 16 JS, all passing.
+
 ### Next
-1. Owner: review, then merge `feat/ops-run-history`.
-2. Brief, guide, FAQ and sources pages; dark ground option; check the desk at phone width.
+1. Owner: review, then merge `feat/guide-page` and `feat/dark-ground` (the second holds the first; `feat/ops-run-history` is already on `main`).
+2. Check the desk at phone width.
 3. A4 (optional): delete a rule, "at or below" alerts.
 
 ### Blocked

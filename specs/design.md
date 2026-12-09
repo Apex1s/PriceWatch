@@ -34,13 +34,17 @@ Price up is not shown as "good" or "bad": the buyer and the seller read it diffe
 2. **Operations room** (`/ops`, owner chose the scene 2026-12-08): the phosphate route from the Khouribga mine to the harbour at Jorf Lasfar, illustrated in SVG (987 × 377, φ²). Five stations on the route: control (dispatch office), scout (open pit), audit (washing plant), analyst (processing complex), signal (ship loader). States only from reported events via the cursor (`after`): start, handoff, done, error. Errors stay on their station after the run; idle looks idle (no motion). A granule moves along the lane only for a reported handoff, to the station the event names; no motion under reduced-motion. Event log 61.8% / station roster 38.2%.
 3. **Signals** (`/signals`, PW4): thresholds at a glance (one row per series in its field colour: latest, saved level, difference in the series' own unit, at-or-above state); set a level for the selected series (61.8%) with the rule stated plainly: an alert is recorded once when the latest observation is at or above the level; alert inbox, newest first. Evidence-only assistant (38.2%) with suggested questions; it names no causes. Replaced the old workstation, removed 2026-12-08 with the owner's OK.
 4. **Brief, guide, FAQ, sources**: weekly brief, "how to read a reference index", FAQ, full citations.
+   - Built 2026-12-09 at `/guide` (nav "Brief and guide"; the plain-text `/brief` stays and is linked). Read-only, from `/api/state` only.
+   - Weekly brief: one table per market (latest, observation month, 1-month % change, Unusual and stale chips), side panels "Unusual in the latest month" and "Source data more than 3 months old". Never averaged across series.
+   - Guide and FAQ: static text that restates methodology v1.2 and the rights rules; no new claims.
+   - Sources: one card per publisher and licence built from series metadata (licence, retrieval host, series covered, World Bank underlying sources as published). Licensed files show no link.
 
 ## 4. Behaviour rules (from specs G1–G2)
 No causes unless sourced. No averaging across series. No currency or unit conversion. Flags label, never hide. Every number shows its date. Local only.
 
 ## Open questions for the owner
 1. Approve or change the palette (section 2).
-2. Light ground, dark ground, or both with a switch?
+2. ~~Light ground, dark ground, or both?~~ Both, with a switch (owner, 2026-12-09). See "Dark ground" below.
 3. ~~Operations room scene~~: Moroccan phosphate route, mine to port, harbour kept (owner, 2026-12-08).
 4. Start with the market desk?
 
@@ -50,3 +54,9 @@ No causes unless sourced. No averaging across series. No currency or unit conver
 - A **Stage by stage** panel under the scene shows the latest run: one bar per station from its first start to its last report, placed on the run's time axis, with its duration and its done or error messages. Colours: working, done, error. Built only from reported events and their timestamps.
 - The scout's job now reads "Collects BLS, World Bank and your licensed files".
 - **Run history** (2026-12-08): a stacked bar per run in the events held (up to 21), split by the time scout, audit, analyst and signal took, with a red mark for a run that reported an error, and a line with runs completed, runs with an error and the average duration.
+
+## Dark ground (2026-12-09, owner chose "both with a switch")
+- A "Dark ground" button in the header of every page switches between Parchment (light) and Loam (dark). The choice is remembered in this browser only; with no choice saved the light ground is used, as before.
+- Colours are tokens on `:root` (ground, surface, ink, line, flag, band, forecast inks); the dark ground redefines them under `:root[data-ground="dark"]`. Field accents keep their hues; text and lines drawn in a field colour use the light accent on the dark ground so they stay readable.
+- The operations-room scene stays a parchment map on both grounds (it is an illustration), so its stations read the same.
+- Meaning never changes with the ground: flag is still Sylvite red, forecast still Young barley, direction still arrows and signs.

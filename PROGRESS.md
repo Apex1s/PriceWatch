@@ -87,10 +87,12 @@
 
 - Knowledge graph refreshed on `chore/graph-refresh-2` (incremental): 398 nodes, 752 edges, 21 communities (was 307 / 558 / 16). 18 code files by AST, 8 docs by one extraction agent (~107k tokens), all read in full. 25 old concept nodes from those docs were replaced under new ids. Health: no dangling or collapsed edges, 1 self-loop.
 
+- `chore/graph-refresh-2` merged into `main` (`b79f2b7`) and pushed; CI green on all three pushes.
+- **Phone width** on `fix/desk-phone`: at 375 px the page links were hidden (no way to reach Signals, Operations or the guide) and the header buttons overflowed. At 860 px and below the header now wraps (brand; buttons; links on a sideways-scrolling row). The guide page was 574 px wide: its grid columns could not shrink and hidden table labels escaped their scroll box. Fixed with `min-width: 0` and a positioned `.matrix`. Desk, Signals, Operations and guide checked at 375 px (no page overflow) and at desktop width (unchanged).
+- Tests: 52 Python, 18 JS, all passing.
+
 ### Next
-2. Check the desk at phone width.
-3. A4 (optional, needs a spec change): delete a rule, "at or below" alerts.
-3. A4 (optional): delete a rule, "at or below" alerts.
+1. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

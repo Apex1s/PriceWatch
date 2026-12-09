@@ -4,6 +4,7 @@
 section > .head a { font-size: 14px; }
 .lede { margin: 0 0 var(--s4); color: var(--ink-soft); max-width: 61.8ch; }
 .split { display: grid; grid-template-columns: 61.8fr 38.2fr; gap: var(--s5); align-items: start; }
+.split > * { min-width: 0; }
 .split aside { display: flex; flex-direction: column; gap: var(--s4); }
 .panel h3 { font-size: 18px; margin: 0 0 var(--s2); }
 .plain { list-style: none; margin: 0; padding: 0; font-size: 14px; }

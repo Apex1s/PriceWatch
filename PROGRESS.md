@@ -91,8 +91,12 @@
 - **Phone width** on `fix/desk-phone`: at 375 px the page links were hidden (no way to reach Signals, Operations or the guide) and the header buttons overflowed. At 860 px and below the header now wraps (brand; buttons; links on a sideways-scrolling row). The guide page was 574 px wide: its grid columns could not shrink and hidden table labels escaped their scroll box. Fixed with `min-width: 0` and a positioned `.matrix`. Desk, Signals, Operations and guide checked at 375 px (no page overflow) and at desktop width (unchanged).
 - Tests: 52 Python, 18 JS, all passing.
 
+- `fix/desk-phone` merged into `main` (`bbff33a`) and pushed. Running app restarted on 8765 with current code (owner request).
+- **G7 study** on `docs/intratec-study` (owner request): Intratec Primary Commodity Prices studied with the in-app browser and `rea` 7.1.0 (command line only, via npx; not registered with any agent). Draft `specs/G7-intratec-study.md`: overlap table, seven proposed items (I1 series descriptors, I2 commodity view, I3 outlook sentences, I4 series catalog, I5 chart settings and export, I6 release dates, I7 methodology as questions) and the conflicts with current rules (currency/unit conversion, netbacks). Awaiting the owner's review.
+
 ### Next
-1. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
+1. Owner review of the G7 draft; I1 (series descriptors) first if approved.
+2. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

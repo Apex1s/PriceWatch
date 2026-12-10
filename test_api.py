@@ -29,6 +29,7 @@ class APITest(unittest.TestCase):
   urea=next(x for x in st['series'] if x['id']=='WB.urea');ppi=next(x for x in st['series'] if x['id']=='WPU0652')
   self.assertEqual((urea['market'],urea['section'],urea['summary']['last']['value'],urea['summary']['change']),('fertilizers-other','Fertilizers',312.0,1.0))
   self.assertEqual((ppi['market'],ppi['summary']['prev']),('fertilizers-other',None))
+  self.assertEqual((urea['descriptors']['commodity'],urea['descriptors']['approach'],ppi['descriptors']['price_type']),('urea','published price','index'))
   full=json.loads(urlopen(self.url+'/api/series?id=WB.urea').read());self.assertEqual(len(full['points']),12);self.assertIn('flags',full)
   with self.assertRaises(HTTPError) as e:urlopen(self.url+'/api/series?id=nope')
   self.assertEqual(e.exception.code,404)

@@ -94,9 +94,12 @@
 - `fix/desk-phone` merged into `main` (`bbff33a`) and pushed. Running app restarted on 8765 with current code (owner request).
 - **G7 study** on `docs/intratec-study` (owner request): Intratec Primary Commodity Prices studied with the in-app browser and `rea` 7.1.0 (command line only, via npx; not registered with any agent). Draft `specs/G7-intratec-study.md`: overlap table, seven proposed items (I1 series descriptors, I2 commodity view, I3 outlook sentences, I4 series catalog, I5 chart settings and export, I6 release dates, I7 methodology as questions) and the conflicts with current rules (currency/unit conversion, netbacks). Awaiting the owner's review.
 
+- **G7 I1 series descriptors** on `feat/series-descriptors` (from `docs/intratec-study`; owner approved 2026-12-10). New `descriptors.py`: each series in `/api/state` and `/api/series` carries `descriptors` {commodity, commodity_label, location, route, market_side, price_type, incoterm, spec, approach}, read from the series' id, name and current basis clause; null when the source does not state it; 3 hand-checked overrides. No database or ingest change. All 88 real series checked by eye: DAP groups World Bank, Argus, CRU and Fertilizer Week; phosphate rock and ammonia likewise; 6 freight series carry routes. Spec section and `openapi.json` updated. Tests: 60 Python, 18 JS, all passing. Knowledge graph not refreshed yet (do it at merge).
+
 ### Next
-1. Owner review of the G7 draft; I1 (series descriptors) first if approved.
-2. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
+1. Merge `feat/series-descriptors` (owner's OK), then refresh the graph.
+2. G7 I2 commodity view and I4 series catalog (both use descriptors); need the owner's OK.
+3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 
 ### Blocked
 - Nothing.

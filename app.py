@@ -28,7 +28,9 @@ class Runtime:
             data+=lic
         if data:
             from analytics_pw import forecast,unavailable_reason,unusual_moves
+            from descriptors import describe
             for s in data:
+                s['descriptors']=describe(s)
                 s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
                 s.setdefault('market','fertilizers-other'); s.setdefault('section','U.S. producer price indexes (BLS)'); s['summary']=summary(s)
         self.data=data; self.light=[{k:v for k,v in s.items() if k not in ('points','flags','weekly','range')} for s in data]

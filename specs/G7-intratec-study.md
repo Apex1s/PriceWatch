@@ -36,6 +36,24 @@ A paid monthly service: 225 commodities in 7 industries, with several **assessme
 6. **I6 — Release dates.** Per source: the publisher's release date of the data held, and the next expected release (BLS PPI calendar, World Bank Pink Sheet monthly, licensed files when dropped in).
 7. **I7 — Methodology as questions.** Restructure `/methodology` into question-and-answer sections, each with a summary box. The content is unchanged.
 
+## I1 — approved definition (owner, 2026-12-10)
+
+Every series in `/api/state` carries a `descriptors` object. All values are strings, or `null` when the source does not state them. Nothing is guessed: a descriptor is read from the series' own basis text, and only the current clause counts (the text before the first `;`, where the World Bank puts the current definition). The exceptions are the commodity grouping and the small override table in `descriptors.py`, which is reviewed by hand.
+
+| Field | Meaning | Values |
+|---|---|---|
+| `commodity` | Grouping key shared by every series of one product, across publishers | slug, e.g. `dap`, `phosphate-rock`, `ammonia`, `ocean-freight` |
+| `commodity_label` | Display name for the group | e.g. `DAP`, `Phosphate rock` |
+| `location` | Where the price applies, as the source writes it | e.g. `Morocco`, `US Gulf`, `north Africa` |
+| `route` | Freight only: `from → to` | e.g. `Morocco → west coast India` |
+| `market_side` | Only when the source says so | `export`, `import`, `domestic` |
+| `price_type` | The pricing arrangement the source states | `spot`, `contract`, `spot and contract`, `index`, `futures`, `settlement`, `auction`, `freight` |
+| `incoterm` | The delivery terms the source states | `FOB`, `CFR`, `CIF`, `EXW`, `FAS`, `FOT`, `delivered` |
+| `spec` | Grade, purity, form or cargo size, when stated | e.g. `68-72% BPL`, `granular`, `62% Fe` |
+| `approach` | How the number is produced | `published index` (BLS PPI), `published price` (World Bank), `licensed assessment` (licensed files) |
+
+No database or ingest change: the fields are derived when the app loads its data, so old observations gain them too. The free-text `basis` is unchanged and stays the authority.
+
 ## Conflicts with current rules (not proposed)
 
 - **Currency and unit conversion** (Intratec offers 15 currencies and 18 units). This conflicts with design rule "No currency or unit conversion". Not adopted unless the owner changes the rule.

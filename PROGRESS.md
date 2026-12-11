@@ -105,8 +105,10 @@
 - `feat/outlook-sentences` merged into `main` (`2504439`) and pushed.
 - **Licensed import switched off** on `fix/licensed-off` (owner, 2026-12-11: Argus and CRU stop in March/April 2026, Fertilizer Week too). New `"enabled": false` setting in the owner's mapping (`licensed.enabled()`); with it no licensed series is read or shown. The owner's mapping now has it; files and `licensed.sqlite` kept. The running app shows 74 series (was 88). G6 section 8. Owner approved web research for an open replacement source (spec G8, next).
 
+- **G8 draft** on `docs/g8-open-trade` (from `fix/licensed-off`): web research for an open replacement. Eurostat Comext (EU imports from Morocco, monthly, no key, data to Sep 2026) proposed for DAP, MAP, TSP, phosphoric acid and phosphate rock as trade unit values in EUR/t with a 5,000 t minimum. IMF file stops Dec 2025; UN Comtrade preview has nothing for 2026. Ammonia, sulphur and freight remain without an open current source. Awaiting the owner's review.
+
 ### Next
-1. Merge `fix/licensed-off` (owner's OK). Research open fertilizer price sources and draft spec G8.
+1. Merge `fix/licensed-off` and `docs/g8-open-trade` (owner's OK). Owner review of G8; build `eurostat.py` if approved.
 2. Remaining G7 items, each with the owner's OK: I6 release dates, I5 chart settings and export, I7 methodology as questions.
 3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 

@@ -1,0 +1,27 @@
+/* Series catalog and commodity view (G7 I4, I2). Builds on desk.css and guide.css. */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); margin: var(--s4) 0; }
+.search input { font: 400 15px var(--sans); padding: var(--s2) var(--s3); min-width: min(377px, 100%); border: 1px solid var(--line); background: var(--surface-hi); color: var(--ink); border-radius: var(--s1); }
+.search input:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.filters .tabs { margin: 0; border: 0; }
+.filters .tabs button { font: 600 14px var(--sans); background: none; border: 1px solid var(--line); border-radius: var(--s1); padding: var(--s1) var(--s3); color: var(--ink-soft); }
+.filters .tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: var(--tint); }
+.count { margin: 0 0 0 auto; font-size: 14px; color: var(--ink-soft); }
+table.catalog th, table.catalog td { text-align: left; }
+table.catalog tbody th { font: 600 14px var(--sans); color: var(--ink); border-left: var(--s1) solid var(--c, var(--line)); padding-left: var(--s3); min-width: 233px; }
+table.catalog td.u { white-space: nowrap; }
+.ns { color: var(--ink-soft); font-style: italic; font-size: 13px; }
+
+/* Commodity view */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(233px, 1fr)); gap: var(--s4); margin: var(--s4) 0 var(--s6); }
+.cards a { display: block; text-decoration: none; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-top: var(--s1) solid var(--c, var(--accent)); padding: var(--s3) var(--s4); }
+.cards a:hover { background: var(--surface-hi); }
+.cards b { display: block; font: 700 var(--t1) var(--serif); }
+.cards span { font-size: 13px; color: var(--ink-soft); }
+.unitchart { margin: var(--s5) 0 var(--s6); }
+.unitchart h2 { font-size: var(--t1); margin: 0 0 var(--s2); }
+.unitchart svg { width: 100%; height: auto; background: var(--surface); border: 1px solid var(--line); }
+table.legend td, table.legend th { text-align: left; }
+table.legend td.v { text-align: right; white-space: nowrap; }
+.legend .sw { display: inline-block; width: 34px; height: 0; border-top: 2.5px solid; vertical-align: middle; }
+:root { --l1: #8A6A3B; --l2: #3F6274; --l3: #A2513A; --l4: #55621F; --l5: #6A5F7A; --l6: #B5762F; }
+:root[data-ground="dark"] { --l1: #D9B27A; --l2: #8FB4C8; --l3: #E08F72; --l4: #B3C46E; --l5: #B7A8CC; --l6: #E5A75E; }

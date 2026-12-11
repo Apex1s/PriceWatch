@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Series catalog</title>
+<script src="ground.js"></script>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="catalog.css">
+<script defer src="core.js"></script>
+<script defer src="catalog.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Market desk</a>
+      <a href="/commodity">Commodities</a>
+      <a href="/catalog" aria-current="page">Catalog</a>
+      <a href="/signals">Signals</a>
+      <a href="/ops">Operations</a>
+      <a href="/guide">Brief and guide</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+    <button id="ground" class="ground" type="button" aria-pressed="false">Dark ground</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap">Every series · what it is · where it comes from</p>
+      <h1>Series catalog</h1>
+      <p>One row per series on this computer, with the identity its source states: commodity, place, delivery terms, market side, price type and grade. "Not stated" means the source does not say; nothing is guessed.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
+  </div>
+
+  <div class="filters">
+    <label class="search"><span class="sr">Search the catalog</span><input id="q" type="search" placeholder="Search: dap morocco fob, freight, spot…" autocomplete="off"></label>
+    <div class="tabs" role="group" aria-label="Market" id="markets"></div>
+    <p class="count" id="count" aria-live="polite"></p>
+  </div>
+
+  <div class="matrix"><table class="catalog">
+    <thead><tr><th scope="col">Series</th><th scope="col">Commodity</th><th scope="col">Where</th><th scope="col">Terms</th><th scope="col">Side</th><th scope="col">Price type</th><th scope="col">Spec</th><th scope="col">Unit</th><th scope="col">Produced by</th><th scope="col">Latest</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</main>
+
+<footer class="wrap">
+  <p>Descriptors are read from each series' own basis text (spec G7, I1). The basis text on the market desk stays the authority.</p>
+</footer>
+</body>
+</html>

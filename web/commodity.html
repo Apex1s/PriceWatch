@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Commodities</title>
+<script src="ground.js"></script>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="catalog.css">
+<script defer src="core.js"></script>
+<script defer src="commodity.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Market desk</a>
+      <a href="/commodity" aria-current="page">Commodities</a>
+      <a href="/catalog">Catalog</a>
+      <a href="/signals">Signals</a>
+      <a href="/ops">Operations</a>
+      <a href="/guide">Brief and guide</a>
+      <a href="/methodology">Methodology</a>
+    </nav>
+    <button id="ground" class="ground" type="button" aria-pressed="false">Dark ground</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="cap" id="cap">Commodity view · every series of one product</p>
+      <h1 id="title">Commodities</h1>
+      <p id="lede">Each commodity groups the series that price the same product, from every publisher on this computer. Lines stay separate: each keeps its own place, terms and source, and none is averaged with another.</p>
+    </div>
+    <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
+  </div>
+  <div id="view"></div>
+</main>
+
+<footer class="wrap">
+  <p>Lines are drawn from each publisher's own monthly values. Unit strings that name the same unit share a chart; nothing is converted (spec G7, I2).</p>
+</footer>
+</body>
+</html>

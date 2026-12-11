@@ -54,6 +54,14 @@ Every series in `/api/state` carries a `descriptors` object. All values are stri
 
 No database or ingest change: the fields are derived when the app loads its data, so old observations gain them too. The free-text `basis` is unchanged and stays the authority.
 
+## I2 and I4 — approved definition (owner, 2026-12-11)
+
+**I4 Series catalog** (`/catalog`). One row per series, built from `/api/state`. Columns: series, commodity, where (location, or route for freight), terms (incoterm), side, price type, spec, unit, produced by (approach), latest month. A search box matches any column. A market filter uses the desk's market tabs. Empty descriptors show as "not stated". Each commodity links to its commodity view.
+
+**I2 Commodity view** (`/commodity`). With no commodity chosen, the page lists every commodity that has series, with the count and the publishers. With `?c=<key>`, it shows every series of that commodity as separate lines on one chart: the last five years of monthly observations, each line in its own ink and dash pattern. Lines are never averaged or combined. An Info legend under the chart gives, per line: name, where, terms, side, price type, spec, produced by, unit, latest value and month.
+- One chart per unit. Unit strings that name the same unit are grouped and the legend says so: `$/mt`, `$/t`, `USD/t` and `USD/mt` are all US dollars per metric tonne. That is relabelling, not conversion. Every other unit stays on its own chart.
+- The desk's series detail links to the commodity view when that commodity has two or more series.
+
 ## Conflicts with current rules (not proposed)
 
 - **Currency and unit conversion** (Intratec offers 15 currencies and 18 units). This conflicts with design rule "No currency or unit conversion". Not adopted unless the owner changes the rule.

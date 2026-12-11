@@ -131,8 +131,25 @@
 
 - **G10 built** on `feat/morocco-freight` (from `docs/g10-morocco-freight`; owner approved 2026-12-11). `comexstat.py` adds Morocco → Brazil freight per tonne (fertilizers pooled) and FOB Morocco unit values for MAP and TSP, $/t, 2015 to Nov 2026. Running app: 86 series. The retry fix was seen working live (BLS retried once at startup).
 
+- `feat/morocco-freight` merged into `main` (`6d3b2a4`) and pushed.
+
+### Handoff (2026-12-11, 5-hour usage 64%, weekly 59%)
+The owner asked to find open sources for the four remaining gaps. Stopped before searching (usage rule). Leads to test next:
+1. **India TradeStat** (Ministry of Commerce, tradestat.commerce.gov.in): monthly imports by HS8 and country with quantity. India buys DAP and phosphoric acid from Morocco, so it could give DAP and acid CIF India from Morocco. Check access without a key, layout and terms.
+2. **UN Comtrade**: records both CIF and FOB for some reporters (gap = freight). The free preview stopped at Dec 2025 when tested (G8), so it is probably too late for monthly use. Check India and Spain as reporters.
+3. **U.S. Census trade API**: returned a redirect in G9; the API may work without a key at low volume. It has import charges (freight) by country, but the U.S. route is not a Moroccan route of interest.
+4. **Into Morocco and Morocco → Europe freight**: no lead yet. EU customs data has no freight amount; Morocco's Office des Changes has no open product data.
+
+Coverage of the 14 switched-off licensed series:
+- **8 price series have an open stand-in for the same product**, on other terms:
+  - DAP ×3: EU imports from Morocco, CIF.
+  - Rock ×2: EU imports from Morocco, plus World Bank fob North Africa.
+  - Ammonia ×2: EU from Algeria or all non-EU, plus Brazil.
+  - Sulphur ×1: Brazil.
+- **The 6 freight routes have none.** Morocco → Brazil is a different route.
+
 ### Next
-1. Merge `feat/morocco-freight` into `main` (owner's OK).
+1. Test the handoff leads above (India TradeStat first: DAP and acid from Morocco).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco, DAP fob Morocco.
 
 ### Blocked

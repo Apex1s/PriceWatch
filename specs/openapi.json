@@ -146,7 +146,7 @@
     },
     "/api/rules": {
       "post": {
-        "summary": "Upsert local upper threshold and evaluate it",
+        "summary": "Upsert a local threshold (at or above, or at or below) and evaluate it",
         "responses": {
           "200": {
             "description": "Success"
@@ -170,6 +170,14 @@
                   },
                   "level": {
                     "type": "number"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "above",
+                      "below"
+                    ],
+                    "default": "above"
                   }
                 },
                 "required": [
@@ -204,6 +212,40 @@
           }
         },
         "description": "The series includes descriptors (spec G7, I1)."
+      }
+    },
+    "/api/rules/delete": {
+      "post": {
+        "summary": "Delete the threshold of a series (A4); recorded alerts are kept",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "403": {
+            "description": "Not local origin"
+          },
+          "400": {
+            "description": "Invalid input"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "series_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "series_id"
+                ]
+              }
+            }
+          }
+        }
       }
     }
   }

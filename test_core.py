@@ -16,6 +16,13 @@ class StoreTests(unittest.TestCase):
   self.assertEqual(self.s.series(),[])
  def test_alert_crossing_not_duplicate(self):
   self.s.ingest(batch(80),'a');self.s.rule('test',90);self.s.ingest(batch(99),'b');self.s.evaluate();self.s.evaluate();self.assertEqual(len(self.s.rows('select * from alerts')),1)
+ def test_at_or_below_and_delete(self):
+  self.s.ingest(batch(99),'a');self.s.rule('test',90,'below');self.assertEqual(self.s.rows('select * from alerts'),[])
+  self.s.ingest(batch(85),'b');self.s.evaluate();self.s.evaluate();a=self.s.rows('select message from alerts')
+  self.assertEqual(len(a),1);self.assertIn('at or below 90',a[0]['message'])
+  with self.assertRaises(ValueError): self.s.rule('test',90,'sideways')
+  self.s.delete_rule('test');self.assertEqual(self.s.rows('select * from rules'),[]);self.assertEqual(len(self.s.rows('select * from alerts')),1)
+  with self.assertRaises(ValueError): self.s.delete_rule('test')
  def test_reopen_keeps_audit_rules_alerts(self):
   self.s.ingest(batch(80),'a');self.s.rule('test',90);self.s.ingest(batch(99),'b');self.s.evaluate()
   s2=Store(self.s.path)

@@ -76,9 +76,9 @@ class Runtime:
     def state(self,after=None):
         s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1')
         ev=s.rows('select * from (select * from events order by id desc limit 180) order by id') if after is None else s.rows('select * from events where id>? order by id limit 500',(after,))
-        alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level from rules')
+        alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level,direction from rules')
         if self.lic:
-            alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level from rules')
+            alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level,direction from rules')
         return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None)
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
@@ -146,7 +146,8 @@ def make_server(path,port,licensed_config=None):
                 if self.path=='/api/run':
                     if not rt.start():return self.send(409,{'error':'Worker already running'})
                     return self.send(202,{'started':True})
-                if self.path=='/api/rules': rt.store_for(d['series_id']).rule(d['series_id'],d['level']);return self.send(200,{'saved':True})
+                if self.path=='/api/rules': rt.store_for(d['series_id']).rule(d['series_id'],d['level'],d.get('direction','above'));return self.send(200,{'saved':True})
+                if self.path=='/api/rules/delete': rt.store_for(d['series_id']).delete_rule(d['series_id']);return self.send(200,{'deleted':True})
                 if self.path=='/api/ask':return self.send(200,rt.answer(d['series_id'],d['question']))
                 return self.send(404,{'error':'Not found'})
             except (ValueError,TypeError,KeyError,OverflowError,TimeoutError):return self.send(400,{'error':'Invalid request values'})

@@ -8,6 +8,17 @@ from core import Store
 import crew
 ROOT=Path(__file__).resolve().parent
 
+RETRY_WAIT=10  # seconds before the first retry; then 20 and 30 (one minute in all)
+
+def fetch(name,fn,ev,tries=4):
+    """Call a source loader; retry only network errors (DNS, refused, timeout), never layout or value errors."""
+    for i in range(tries):
+        try: return fn()
+        except OSError as e:
+            if i==tries-1: raise
+            ev('scout','start',f'{name} unreachable ({type(e).__name__}); retry {i+1} of {tries-1} in {RETRY_WAIT*(i+1)} s')
+            time.sleep(RETRY_WAIT*(i+1))
+
 class Runtime:
     def __init__(self,path,licensed_config=None):
         self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None; self.es_update=None
@@ -46,16 +57,16 @@ class Runtime:
             if seed: batch=json.loads((ROOT/'data/seed.json').read_text(encoding='utf-8-sig'))
             else:
                 import feeds,worldbank
-                batch=feeds.load()
-                wb,report=worldbank.load(); batch=batch+wb
+                batch=fetch('BLS',feeds.load,ev)
+                wb,report=fetch('World Bank',worldbank.load,ev); batch=batch+wb
                 try:  # G8: an open secondary source; its failure keeps the stored values and does not stop the run
                     import eurostat
-                    es,es_rep=eurostat.load(); batch=batch+es; self.es_update=es_rep.get('last_update'); ev(agent,'done',f"Eurostat Comext dataset last updated {self.es_update}")
+                    es,es_rep=fetch('Eurostat',eurostat.load,ev); batch=batch+es; self.es_update=es_rep.get('last_update'); ev(agent,'done',f"Eurostat Comext dataset last updated {self.es_update}")
                 except Exception as e:
                     logging.exception('Eurostat fetch failed');ev(agent,'error',f'Eurostat Comext not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
                 try:  # G9: Brazil Comex Stat, same rule as Eurostat
                     import comexstat
-                    br,br_rep=comexstat.load(); batch=batch+br
+                    br,br_rep=fetch('Comex Stat',comexstat.load,ev); batch=batch+br
                 except Exception as e:
                     logging.exception('Comex Stat fetch failed');ev(agent,'error',f'Comex Stat not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None

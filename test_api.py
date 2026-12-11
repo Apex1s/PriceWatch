@@ -58,3 +58,20 @@ class CursorTest(unittest.TestCase):
   self.assertEqual(get('?after=999999'),[])
   with self.assertRaises(HTTPError) as e: urlopen(url+'?after=-1')
   self.assertEqual(e.exception.code,400)
+
+class FetchRetryTest(unittest.TestCase):
+ def test_network_errors_are_retried_layout_errors_are_not(self):
+  import app
+  from urllib.error import URLError
+  app.RETRY_WAIT=0; events=[]; calls=[]
+  def flaky():
+   calls.append(1)
+   if len(calls)<3: raise URLError('getaddrinfo failed')
+   return 'ok'
+  self.assertEqual(app.fetch('BLS',flaky,lambda *a:events.append(a)),'ok');self.assertEqual(len(calls),3);self.assertEqual(len(events),2);self.assertIn('retry 1 of 3',events[0][2])
+  def broken(): calls.append(1); raise ValueError('header changed')
+  calls.clear()
+  with self.assertRaises(ValueError): app.fetch('World Bank',broken,lambda *a:None)
+  self.assertEqual(len(calls),1)
+  def down(): raise TimeoutError()
+  with self.assertRaises(TimeoutError): app.fetch('BLS',down,lambda *a:None)

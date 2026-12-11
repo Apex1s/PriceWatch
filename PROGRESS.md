@@ -129,8 +129,10 @@
 - `fix/startup-refresh-retry` merged into `main` (`63b6a3b`) and pushed.
 - **G10 draft** on `docs/g10-morocco-freight` (owner asked for an open Moroccan freight source, 2026-12-11). Freight indices are all paid. Brazil Comex Stat records freight paid per import by origin. Proposed: freight per tonne on Brazil's fertilizer imports from Morocco (Morocco → Brazil, $/t, 2015 to Nov 2026), plus FOB Morocco unit values for MAP and TSP. Awaiting the owner's review.
 
+- **G10 built** on `feat/morocco-freight` (from `docs/g10-morocco-freight`; owner approved 2026-12-11). `comexstat.py` adds Morocco → Brazil freight per tonne (fertilizers pooled) and FOB Morocco unit values for MAP and TSP, $/t, 2015 to Nov 2026. Running app: 86 series. The retry fix was seen working live (BLS retried once at startup).
+
 ### Next
-1. Owner review of G10; if approved, build it on `feat/morocco-freight`.
+1. Merge `feat/morocco-freight` into `main` (owner's OK).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco, DAP fob Morocco.
 
 ### Blocked

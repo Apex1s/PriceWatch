@@ -1,6 +1,6 @@
-# G10 — Open freight on a Moroccan route (draft)
+# G10 — Open freight on a Moroccan route
 
-Status: **draft for the owner's review** (2026-12-11). Nothing is built until the owner approves it.
+Status: **approved by the owner 2026-12-11** as drafted. Built on `feat/morocco-freight`.
 
 ## Why
 
@@ -50,3 +50,9 @@ Rules:
 1. Approve the freight line `BR.freight-ma`?
 2. Approve the two FOB Morocco lines (MAP, TSP)?
 3. Keep the 5,000 t minimum?
+
+## Built (2026-12-11)
+
+- `comexstat.py` makes a second request: chapter 31, country Morocco (code 474), per product, with weight, FOB value and freight. `parse_morocco` pools freight over every product per month and keeps FOB per product for MAP and TSP. Another country in the reply, a missing product or a future month fails the source.
+- Live: `BR.freight-ma` has 141 months to Nov 2026 (29.84 $/t; 2 months left out). `BR.map-ma` has 139 (986.62 $/t; 3 left out). `BR.tsp-ma` has 113 (629.31 $/t). Running app: 86 series.
+- Descriptors: freight has route `Morocco → Brazil`, spec `fertilizers (chapter 31)`, price type `freight`. The FOB lines have incoterm `FOB`, location `Morocco`.

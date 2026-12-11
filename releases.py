@@ -67,4 +67,11 @@ def schedule(series, today=None, eurostat_update=None):
         rows.append(dict(source='Eurostat Comext', held=_month(held), released=released and released.isoformat(),
                          next=nxt.isoformat(), next_note='estimate: Comext adds a month about once a month, around the same day',
                          calendar='https://ec.europa.eu/eurostat/web/international-trade-in-goods/database'))
+    held = _latest(series, 'BR.')
+    if held:
+        this = business_day(today.year, today.month, 5)
+        nxt = this if today < this else business_day(_next_month(today).year, _next_month(today).month, 5)
+        rows.append(dict(source='Brazil Comex Stat', held=_month(held), released=None,
+                         next=nxt.isoformat(), next_note='estimate: Brazil publishes the previous month early in each month, within the first working week',
+                         calendar='https://comexstat.mdic.gov.br/en/home'))
     return rows

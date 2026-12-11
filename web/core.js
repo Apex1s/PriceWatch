@@ -55,6 +55,11 @@ const PW = (() => {
     return {id:s.id,name:s.name||s.id,market:s.market||'fertilizers-other',commodity:d.commodity||null,commodity_label:d.commodity_label||null,where:d.route||d.location||null,
       incoterm:d.incoterm||null,side:d.market_side||null,type:d.price_type||null,spec:d.spec||null,unit:s.unit||null,approach:d.approach||null,latest:last?last.date:null};}
   function matches(row,query){const q=String(query||'').trim().toLowerCase();if(!q)return true;return q.split(/\s+/).every(w=>Object.values(row).some(v=>v!=null&&String(v).toLowerCase().includes(w)));}
-  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
+  // G7 I5: quarterly or yearly values are averages of one series' own published months; a period is kept only when every month is published.
+  function resample(rows,freq){const p=points(rows);if(freq!=='q'&&freq!=='y')return p;const step=freq==='q'?3:12,g=new Map();
+    for(const q of p){const [y,m]=q.date.split('-').map(Number),k=Math.floor((y*12+m-1)/step);(g.get(k)||g.set(k,[]).get(k)).push(q.value);}
+    return [...g].filter(([,v])=>v.length===step).sort((a,b)=>a[0]-b[0]).map(([k,v])=>{const n=k*step;return {date:`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}-01`,value:v.reduce((a,b)=>a+b,0)/step};});}
+  function csv(rows){const risky=/^[=+\-@]/,cell=v=>{const t=v==null?'':String(v);return /[",\n\r]/.test(t)||risky.test(t)?'"'+(risky.test(t)?"'":'')+t.replace(/"/g,'""')+'"':t;};return rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
+  return {points,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

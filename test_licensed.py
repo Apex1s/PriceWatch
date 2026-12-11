@@ -135,6 +135,22 @@ class ConfigAndStoreTests(unittest.TestCase):
     def test_no_mapping_means_feature_off(self):
         self.assertIsNone(licensed.load(self.root / 'absent.json'))
 
+    def test_switched_off_mapping_hides_stored_licensed_series(self):
+        import app
+        (self.root / 'Outlook - Dec.xlsx').write_bytes(workbook(monthly_rows()))
+        on = app.Runtime(str(self.root / 'pricewatch.sqlite'), self.write_config())
+        self.assertTrue(on.start(True))
+        with on.lock:
+            pass
+        self.assertTrue(any(s['id'].startswith('LIC.') for s in on.data))
+        cfg = json.loads((self.root / 'licensed.local.json').read_text(encoding='utf-8')); cfg['enabled'] = False
+        (self.root / 'licensed.local.json').write_text(json.dumps(cfg), encoding='utf-8')
+        self.assertFalse(licensed.enabled(self.root / 'licensed.local.json'))
+        self.assertIsNone(licensed.load(self.root / 'licensed.local.json'))
+        off = app.Runtime(str(self.root / 'pricewatch.sqlite'), self.root / 'licensed.local.json')
+        self.assertFalse(any(s['id'].startswith('LIC.') for s in off.data))
+        self.assertTrue((self.root / 'licensed.sqlite').exists())  # stored values are kept, only hidden
+
     def test_invalid_ids_and_keys_are_refused(self):
         for bad in (dict(MONTHLY, series=[dict(MONTHLY['series'][0], id='argus-dap')]), dict(MONTHLY, frequency='daily'), dict(MONTHLY, extra=1)):
             with self.assertRaises(ValueError):

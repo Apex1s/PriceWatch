@@ -11,7 +11,8 @@ ROOT=Path(__file__).resolve().parent
 class Runtime:
     def __init__(self,path,licensed_config=None):
         self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None
-        if licensed_config and Path(licensed_config).exists():  # G6: licensed values live in their own database beside the main one
+        import licensed as _lic
+        if licensed_config and _lic.enabled(licensed_config):  # G6: licensed values live in their own database beside the main one; "enabled": false switches them off
             from licensed import LicensedStore
             self.lic=LicensedStore(str(Path(path).with_name('licensed.sqlite')))
         self.reload()

@@ -102,8 +102,11 @@
 - `feat/commodity-catalog` merged into `main` (`d15fe87`) and pushed.
 - **G7 I3 monthly sentence** on `feat/outlook-sentences` (owner approved 2026-12-11). Method v1.3 in `specs/methodology.txt`: one sentence per series about its latest month (direction, size, year on year), never a cause. Size words use the series' own typical monthly move, as the flags do (<0.5 small, 0.5-1.5 typical, >1.5-3 large, >3 unusual = flagged months). `analytics_pw.headline`; each series carries `headline`. Shown on the desk series detail, in "In words" under each brief table, and in `/brief`. Desk method label now v1.3. On the real data: 88 sentences, 38 small, 30 typical, 18 large, 2 unusual. Tests: 63 Python, 21 JS.
 
+- `feat/outlook-sentences` merged into `main` (`2504439`) and pushed.
+- **Licensed import switched off** on `fix/licensed-off` (owner, 2026-12-11: Argus and CRU stop in March/April 2026, Fertilizer Week too). New `"enabled": false` setting in the owner's mapping (`licensed.enabled()`); with it no licensed series is read or shown. The owner's mapping now has it; files and `licensed.sqlite` kept. The running app shows 74 series (was 88). G6 section 8. Owner approved web research for an open replacement source (spec G8, next).
+
 ### Next
-1. Merge `feat/outlook-sentences` (owner's OK).
+1. Merge `fix/licensed-off` (owner's OK). Research open fertilizer price sources and draft spec G8.
 2. Remaining G7 items, each with the owner's OK: I6 release dates, I5 chart settings and export, I7 methodology as questions.
 3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 

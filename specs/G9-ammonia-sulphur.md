@@ -1,6 +1,6 @@
 # G9 — Open ammonia and sulphur series (draft)
 
-Status: **draft for the owner's review** (2026-12-11). Nothing is built until the owner approves it.
+Status: **approved by the owner 2026-12-11** as drafted. Built on `feat/ammonia-sulphur`.
 
 ## Why
 
@@ -45,3 +45,17 @@ No open source publishes a Morocco price for ammonia or sulphur. Morocco's own t
 1. Approve the two Eurostat ammonia lines (all non-EU, Algeria)?
 2. Approve the Brazil Comex Stat connector for sulphur and ammonia, subject to the terms check?
 3. Keep the 5,000 t minimum for these four series?
+
+## Terms check (2026-12-11)
+
+- The Comex Stat API still publishes no licence or request limit.
+- A government news item on Comex Stat (Agência Gov, July 2025) says reproduction is free when the source is cited.
+- The gov.br site's own content is under CC BY-ND 3.0.
+- PriceWatch cites the source and keeps the derived unit values local, never redistributed. One request a day.
+
+## Built (2026-12-11)
+
+- `eurostat.py`: `PRODUCTS` now carry a partner. One request covers Morocco, all non-EU countries (`EXT_EU`) and Algeria. A partner outside that list fails the source. New series: `ES.ammonia-extra` (141 months to Sep 2026) and `ES.ammonia-dz` (139).
+- `comexstat.py`: one POST request, CIF ÷ tonnes in $/t, same 5,000 t rule. `BR.sulphur` has 141 months to Nov 2026 (2 left out); `BR.ammonia` has 137 (4 left out). A Comex Stat failure is logged and the refresh goes on.
+- Release dates: Brazil Comex Stat, next expected around the fifth working day of the month (an estimate).
+- Running app: 83 series.

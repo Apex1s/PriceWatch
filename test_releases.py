@@ -18,6 +18,8 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual((bls['held'], bls['next']), ('October 2026', '2026-12-15'))
         self.assertEqual((es['released'], es['next']), ('2026-11-13', '2026-12-13'))
         self.assertTrue(all('estimate' in r['next_note'] for r in rows.values()))
+        br = schedule([s('BR.sulphur', '2026-11-01')], date(2026, 12, 11))[0]
+        self.assertEqual((br['source'], br['held'], br['next']), ('Brazil Comex Stat', 'November 2026', '2027-01-07'))  # 5th working day
 
     def test_unknown_update_and_absent_sources(self):
         rows = schedule([s('ES.dap-ma', '2026-09-01')], date(2026, 12, 11), 'garbled')

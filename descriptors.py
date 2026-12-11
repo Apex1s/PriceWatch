@@ -88,7 +88,7 @@ def _price_type(s, clause):
         return 'index'
     if 'freight' in low:
         return 'freight'
-    if 'unit value' in low or s['id'].startswith('ES.'):
+    if 'unit value' in low or s['id'].startswith(('ES.', 'BR.')):
         return 'unit value'
     spot, contract = 'spot' in low, 'contract' in low and 'futures' not in low
     if spot and contract:
@@ -124,7 +124,7 @@ def describe(s):
     out.update(commodity=key, commodity_label=label, price_type=_price_type(s, clause), spec=_spec(clause))
     sid = s['id']
     out['approach'] = ('published index' if sid.startswith('WPU') else 'licensed assessment' if sid.startswith('LIC.')
-                       else 'published price' if sid.startswith('WB.') else 'trade statistics' if sid.startswith('ES.') else None)
+                       else 'published price' if sid.startswith('WB.') else 'trade statistics' if sid.startswith(('ES.', 'BR.')) else None)
     low = clause.lower()
     if sid.startswith('WPU'):
         out['market_side'] = 'domestic' if 'domestic' in low else None

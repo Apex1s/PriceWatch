@@ -121,9 +121,12 @@
 - `feat/methodology-qa` merged into `main` (`5592a1c`) and pushed.
 - **G9 draft** on `docs/g9-ammonia-sulphur` (owner asked for an open ammonia and sulphur source, 2026-12-11). Proposed: Eurostat ammonia imports (all non-EU, Algeria; EUR/t, to Sep 2026) and Brazil Comex Stat imports of sulphur and ammonia (open JSON API, no key, USD/t CIF, from 2015 to Nov 2026). The Comex Stat licence is not published; check it before building. Awaiting the owner's review.
 
+- **G9 built** on `feat/ammonia-sulphur` (from `docs/g9-ammonia-sulphur`; owner approved 2026-12-11). Four open series: Eurostat ammonia imports from all non-EU countries and from Algeria (EUR/t CIF, to Sep 2026); Brazil Comex Stat sulphur and ammonia imports (`comexstat.py`, $/t CIF, to Nov 2026). Release dates include Comex Stat. Running app: 83 series. Seen twice: the refresh started right after an app restart failed with a URLError at the BLS or World Bank fetch; a manual refresh moments later worked.
+
 ### Next
-1. Owner review of G9; if approved, build it on `feat/ammonia-sulphur`.
-2. Open gap: no open source for Moroccan freight.
+1. Merge `feat/ammonia-sulphur` into `main` (owner's OK).
+2. Look into the refresh that fails right after a restart (URLError at BLS or World Bank); a retry may be enough.
+3. Open gap: no open source for Moroccan freight.
 
 ### Blocked
 - Nothing.

@@ -42,7 +42,7 @@ const PW = (() => {
   // G7 I2/I4: series identity from descriptors. Unit strings that name the same unit share one chart (relabelling, never conversion).
   const UNIT_SAME={'$/mt':'usd-mt','$/t':'usd-mt','usd/t':'usd-mt','usd/mt':'usd-mt'};
   function unitKey(u){const k=String(u||'').trim().toLowerCase();return UNIT_SAME[k]||k;}
-  function unitLabel(key,units){return key==='usd-mt'?'US dollars per metric tonne'+(units.length>1?' (written '+units.join(', ')+')':''):units[0]||'unit not stated';}
+  function unitLabel(key,units){if(key==='eur/t')return 'Euros per tonne (not converted)';return key==='usd-mt'?'US dollars per metric tonne'+(units.length>1?' (written '+units.join(', ')+')':''):units[0]||'unit not stated';}
   function identity(d){d=d||{};return [d.route||d.location,d.incoterm,d.market_side,d.price_type,d.spec].filter(Boolean).join(' · ');}
   function publisher(s){const n=String(s&&s.name||'');return n.includes(':')?n.split(':')[0].trim():'';}
   function commodities(series){const out=new Map();for(const s of series||[]){const d=s&&s.descriptors;if(!d||!d.commodity)continue;

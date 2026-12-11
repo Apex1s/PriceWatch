@@ -1,6 +1,6 @@
 # G8 — Open replacement for the licensed Morocco series (draft)
 
-Status: **draft for the owner's review** (2026-12-11). Nothing is built until the owner approves it.
+Status: **approved by the owner 2026-12-11** as drafted (five products, 5,000 t minimum). Built on `feat/eurostat-connector`.
 
 ## Why
 
@@ -39,7 +39,7 @@ Rules:
 - **Minimum tonnage:** a month with less than **5,000 t** is not published as a price (gap, with the reason listed in the run's events). This stops outliers like May 2026 for rock. Owner to confirm the threshold.
 - **No conversion:** values stay in euros. They get their own chart in the commodity view, never the USD/t chart (G7 I2 rule).
 - **Revisions:** Eurostat revises recent months. Re-imports keep the existing audit trail; a changed value becomes a new vintage, as for the other sources.
-- **Licence:** Eurostat allows reuse with acknowledgement. The citation names Eurostat Comext and the dataset. To be confirmed against Eurostat's copyright notice before building.
+- **Licence:** confirmed 2026-12-11 against Eurostat's copyright notice: CC BY 4.0, reuse allowed with the source credited; modified data must say so, with a disclaimer of Eurostat's responsibility. The series' licence text does all three.
 - **Refresh:** part of the daily refresh; one request per product, about 5 small CSV downloads.
 
 ## Gaps left open
@@ -52,3 +52,11 @@ Rules:
 1. Approve the Eurostat Comext connector with the five products above?
 2. Minimum monthly tonnage: 5,000 t, or another figure?
 3. Should the World Bank `phosphate rock fob North Africa` remain the main rock reference (it is a published price), with Comext rock as a second line?
+
+## Built (2026-12-11)
+
+- `eurostat.py`: one SDMX-CSV request for the five products from January 2015 (about 120 KB, 2 s), HTTPS to `ec.europa.eu` only, no redirects, size cap. A missing product, another partner or flow, a changed layout or a future month fails the source.
+- Part of the refresh after the World Bank file. If Eurostat fails, the run goes on: an error event is logged and the stored values stay. Months under 5,000 t are listed in an audit event, never filled.
+- Descriptors: price type `unit value`, approach `trade statistics`, market side `import`, incoterm `CIF`, location `EU border`. The origin (Morocco) is in the name, since descriptors have no origin field.
+- Euro series get their own chart, labelled "Euros per tonne (not converted)".
+- First live run: DAP to Sep 2026 (140 months), MAP (117), TSP (71), phosphoric acid (141), phosphate rock to Aug 2026 (124). Months left out under 5,000 t: DAP 1, MAP 20, TSP 28, rock 4.

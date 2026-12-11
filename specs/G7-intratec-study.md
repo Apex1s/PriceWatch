@@ -62,6 +62,10 @@ No database or ingest change: the fields are derived when the app loads its data
 - One chart per unit. Unit strings that name the same unit are grouped and the legend says so: `$/mt`, `$/t`, `USD/t` and `USD/mt` are all US dollars per metric tonne. That is relabelling, not conversion. Every other unit stays on its own chart.
 - The desk's series detail links to the commodity view when that commodity has two or more series.
 
+## I3 — approved definition (owner, 2026-12-11)
+
+Each series in `/api/state` carries `headline`: {text, pct, typical, ratio, size, yoy_pct} or null. The wording rules are method v1.3 in `specs/methodology.txt`. Size words follow the series' own typical monthly move, the same measure as the unusual-move flags. The sentence is shown on the desk series detail, under each market table of the weekly brief, and in the plain-text brief. It never states a cause.
+
 ## Conflicts with current rules (not proposed)
 
 - **Currency and unit conversion** (Intratec offers 15 currencies and 18 units). This conflicts with design rule "No currency or unit conversion". Not adopted unless the owner changes the rule.

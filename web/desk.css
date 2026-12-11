@@ -123,3 +123,6 @@ thead th[aria-current] { text-decoration: underline var(--c) 2px; text-underline
 .chart-note { margin: var(--s1) 0 0; font-size: 12px; color: var(--ink-soft); }
 .chart-key .swatch.thin { border-top-width: 1px; }
 .chart-key .swatch.block { height: 10px; border: 0; background: var(--accent); opacity: .3; }
+
+/* G7 I3 monthly sentence */
+.headline { font: 400 var(--t1)/1.5 var(--serif); margin: 0 0 var(--s4); padding-left: var(--s3); border-left: 3px solid var(--accent); }

@@ -31,3 +31,6 @@ section > .head a { font-size: 14px; }
   .split { grid-template-columns: 1fr; }
   .citations { grid-template-columns: 1fr; }
 }
+.inwords { margin-top: var(--s3); font-size: 14px; }
+.inwords summary { cursor: pointer; color: var(--ink-soft); }
+.inwords ul { margin-top: var(--s2); }

@@ -142,3 +142,41 @@ class UnusualMoveTests(unittest.TestCase):
 
     def test_invalid_input_gives_no_flags(self):
         self.assertEqual(self.flag([{'date': 'bad', 'value': 1}]), [])
+
+
+class HeadlineTest(unittest.TestCase):
+    def series(self, values, start=(2024, 1)):
+        y, m = start
+        out = []
+        for v in values:
+            out.append({'date': f'{y:04}-{m:02}-01', 'value': v})
+            m += 1
+            if m > 12:
+                y, m = y + 1, 1
+        return out
+
+    def test_size_words_follow_the_series_typical_move(self):
+        from analytics_pw import headline, unusual_moves
+        base = [100 + (1 if i % 2 else 0) for i in range(23)]  # about 1% each month, ends on 100
+        for last, size in ((100.2, 'small'), (101.0, 'typical'), (102.5, 'large'), (105.0, 'unusual')):
+            pts = self.series(base + [last])
+            h = headline('S', '$/t', pts)
+            self.assertEqual(h['size'], size, (last, h))
+            self.assertEqual(size == 'unusual', any(f['date'] == pts[-1]['date'] for f in unusual_moves(pts)))
+
+    def test_text_states_direction_year_on_year_and_no_cause(self):
+        from analytics_pw import headline
+        h = headline('World Bank: DAP', '$/mt', self.series([500.0] * 12 + [550.0]))
+        self.assertTrue(h['text'].startswith('World Bank: DAP rose 10.0% to 550 $/mt in January 2025, from 500 in December 2024.'))
+        self.assertIn('Year on year: up 10.0% from 500 in January 2024.', h['text'])
+        self.assertIsNone(h['size'])  # 12 earlier changes but typical is 0: no size word
+        self.assertNotIn('because', h['text'])
+
+    def test_gaps_short_history_and_bad_input(self):
+        from analytics_pw import headline
+        gap = headline('S', 'u', [{'date': '2026-01-01', 'value': 10.0}, {'date': '2026-03-01', 'value': 12.0}])
+        self.assertIn('There is no value for February 2026, so no monthly change is stated.', gap['text'])
+        self.assertIn('There is no value for March 2025 to compare year on year.', gap['text'])
+        self.assertIsNone(gap['pct'])
+        self.assertIsNone(headline('S', 'u', []))
+        self.assertIsNone(headline('S', 'u', [{'date': 'x', 'value': 1}]))

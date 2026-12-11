@@ -1,4 +1,4 @@
-PRICEWATCH | LOCAL REFERENCE SERIES | Method v1.2
+PRICEWATCH | LOCAL REFERENCE SERIES | Method v1.3
 
 What the number means
 Read the exact unit, market and basis next to each series. An index level is not a cash price. We show the original publisher's observations, not proprietary assessments or quotes from traders. No location, grade, freight, currency or unit conversion is implied. One source gets weight 1. A missing source gets no replacement.
@@ -12,6 +12,7 @@ A month is flagged as an unusual move when its one-month change is more than 3 t
 Method changes
 v1.1 (2026-12-08): added unusual-move flags (3 times typical monthly error), chosen by the owner. Observations, revisions and forecasts are unchanged.
 v1.2 (2026-12-08): unusual moves use the percentage change against the mean absolute percentage change of the 60 earlier months (see below), approved by the owner. Observations, revisions and forecasts are unchanged.
+v1.3 (2026-12-11): adds the monthly sentence (see below), approved by the owner (spec G7, I3). Observations, revisions, flags and forecasts are unchanged.
 
 Audit and revisions
 Audit records retain source definition, local first-seen time, run ID and SHA-256 of the normalized input batch. Re-imports of unchanged observations do not generate revisions. These are local observation vintages, NOT the publisher's original publication times. Bundled history was retrieved later; it is not a historical vintage archive. A failed fetch is not a zero price. Consult the source registry before reusing data.
@@ -30,3 +31,11 @@ Measured on the official monthly file of 2 December 2026 plus the four BLS serie
   v1.2 (percentage, trailing 60 months) 3043 flags; 3.5% of recent months; no series
 Examples, recent flags v1.1 -> v1.2: Gold 19 -> 3, Urea 11 -> 2, Brent 9 -> 4, Wheat US HRW 3 -> 0, U.S. PPI Phosphates 2 -> 0.
 Effect on the fertilizer series: fewer recent flags on the BLS indexes as well (Phosphates loses both of its recent flags). Flags on the existing seed change; observations, revisions and forecasts do not.
+
+Monthly sentence, v1.3 (in force; approved by the owner 2026-12-11, spec G7 I3)
+Each series carries one sentence about its latest month, written from its own numbers only. It never names a cause and never compares one series with another.
+Direction: "rose", "fell" or "was unchanged", from the latest month against the month before. With no value for the month before, the sentence gives the latest value and says no monthly change is stated.
+Size: the one-month percentage change against the series' typical monthly percentage change, measured exactly as for unusual moves (mean absolute change over the 60 earlier months, at least 11). Ratio below 0.5: "a small move for this series". 0.5 to 1.5: "a typical move". Above 1.5 up to 3: "a large move". Above 3: "an unusual move", the same months the flag marks. Fewer than 11 earlier changes: no size word.
+Year on year: the change against the same month one year earlier, when that month exists; otherwise the sentence says there is no value to compare.
+Numbers keep the series' own unit; percentages have one decimal.
+

@@ -65,7 +65,7 @@
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('evidence').innerHTML = [
       item('Source', sources.join(' and ')),
-      item('Method', '<a href="/methodology">v1.2 · flags at 3× typical % move (60 months)</a>'),
+      item('Method', '<a href="/methodology">v1.3 · flags at 3× typical % move (60 months)</a>'),
       item('Oldest latest observation', esc(age)),
       item('Last refresh', esc(refreshed) + (state.running ? ' · running…' : '')),
       item('Series', list.length + (tab === 'all' ? '' : ' of ' + state.series.length)),
@@ -200,7 +200,7 @@
     const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : s.market === 'licensed' ? 'A publisher assessment from your licensed files, not a quote you can pay today.' : 'An index level, not a cash price.';
     const outs = (s.outlooks || []).filter(o => Array.isArray(o.points) && o.points.length);
     const outRows = outs.map(o => `<dt>${esc(o.name)}</dt><dd>${esc(month(o.points[0].date))}: ${fmt(o.points[0].value)} → ${esc(month(o.points.at(-1).date))}: ${fmt(o.points.at(-1).value)} ${esc(s.unit)}<br><small>${esc(o.source)}</small></dd>`).join('');
-    $('facts').innerHTML = `
+    $('facts').innerHTML = `${s.headline ? `<p class="headline">${esc(s.headline.text)}</p>` : ''}
       <h3>Latest</h3>
       <dl>
         <dt>Value</dt><dd>${sum ? fmt(sum.last.value) + ' ' + esc(s.unit) : '—'}</dd>

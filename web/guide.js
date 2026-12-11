@@ -25,7 +25,8 @@
     $('briefDate').textContent = 'Weekly brief · ' + new Date().toISOString().slice(0, 10) + ' · ' + b.count + ' series';
     $('briefGroups').innerHTML = b.groups.length ? b.groups.map(g => `<div class="bgroup"><h3>${esc(g.label)}</h3><div class="matrix"><table>
       <thead><tr><th scope="col">Series</th><th scope="col">Unit</th><th scope="col">Latest</th><th scope="col">Month</th><th scope="col">1-month change</th><th scope="col"><span class="sr">Notes</span></th></tr></thead>
-      <tbody>${g.rows.map(r => row(r, byId.get(r.id))).join('')}</tbody></table></div></div>`).join('')
+      <tbody>${g.rows.map(r => row(r, byId.get(r.id))).join('')}</tbody></table></div>
+      <details class="inwords"><summary>In words</summary><ul class="plain">${g.rows.map(r => { const s = byId.get(r.id); return s.headline ? `<li style="--c:${PW.palette(s).accent}">${esc(s.headline.text)}</li>` : ''; }).join('')}</ul></details></div>`).join('')
       : '<p class="empty">No observations yet. Run a refresh from the operations room.</p>';
     const item = r => { const f = PW.palette(byId.get(r.id)); return `<li style="--c:${f.accent}">${esc(short(byId.get(r.id)))} · ${esc(month(r.last.date))}${Number.isFinite(r.pct) ? ' · ' + esc(signed(r.pct)) + '%' : ''}</li>`; };
     $('briefFlagged').innerHTML = b.flagged.length ? b.flagged.map(item).join('') : '<li class="empty">None this month.</li>';

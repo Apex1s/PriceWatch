@@ -27,11 +27,11 @@ class Runtime:
                 s['outlooks']=[dict(series_id=x['id'],name=x['name'],**x['outlook']) for x in sorted(peers,key=lambda x:x is not s) if x.get('outlook')]
             data+=lic
         if data:
-            from analytics_pw import forecast,unavailable_reason,unusual_moves
+            from analytics_pw import forecast,unavailable_reason,unusual_moves,headline
             from descriptors import describe
             for s in data:
                 s['descriptors']=describe(s)
-                s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points'])
+                s['forecast']=forecast(s['points']); s['forecast_note']=unavailable_reason(s['points']) if s['forecast'] is None else None; s['flags']=unusual_moves(s['points']); s['headline']=headline(s['name'],s.get('unit'),s['points'])
                 s.setdefault('market','fertilizers-other'); s.setdefault('section','U.S. producer price indexes (BLS)'); s['summary']=summary(s)
         self.data=data; self.light=[{k:v for k,v in s.items() if k not in ('points','flags','weekly','range')} for s in data]
     def start(self,seed=False):
@@ -120,7 +120,7 @@ def make_server(path,port,licensed_config=None):
             if path=='/brief':
                 lines=['PRICEWATCH | Weekly desk brief',datetime.now(timezone.utc).date().isoformat(),'Latest available observations; these are not weekly price changes.']+(['Includes licensed data: for your own use, do not share.'] if any(x['id'].startswith('LIC.') for x in rt.data) else [])+['']
                 for s in rt.data:
-                    p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}",s['basis'],s['source_url'],''])
+                    p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}"]+([s['headline']['text']] if s.get('headline') else [])+[s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
             files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:

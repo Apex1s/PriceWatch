@@ -123,10 +123,12 @@
 
 - **G9 built** on `feat/ammonia-sulphur` (from `docs/g9-ammonia-sulphur`; owner approved 2026-12-11). Four open series: Eurostat ammonia imports from all non-EU countries and from Algeria (EUR/t CIF, to Sep 2026); Brazil Comex Stat sulphur and ammonia imports (`comexstat.py`, $/t CIF, to Nov 2026). Release dates include Comex Stat. Running app: 83 series. Seen twice: the refresh started right after an app restart failed with a URLError at the BLS or World Bank fetch; a manual refresh moments later worked.
 
+- `feat/ammonia-sulphur` merged into `main` (`be36b0a`) and pushed.
+- **Refresh retry** on `fix/startup-refresh-retry`: source fetches retry network errors (DNS, refused, timeout) up to 3 times, 10/20/30 s apart, each retry logged as a scout event; layout and value errors still fail at once. Cause seen: DNS lookups on this machine fail for up to about a minute at a time (also mid-session, not only after a restart). Checked twice in the running app: the startup refresh now completes, with retries visible in the events.
+
 ### Next
-1. Merge `feat/ammonia-sulphur` into `main` (owner's OK).
-2. Look into the refresh that fails right after a restart (URLError at BLS or World Bank); a retry may be enough.
-3. Open gap: no open source for Moroccan freight.
+1. Merge `fix/startup-refresh-retry` into `main` (owner's OK).
+2. Open gap: no open source for Moroccan freight.
 
 ### Blocked
 - Nothing.

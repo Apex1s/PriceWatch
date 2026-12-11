@@ -25,3 +25,10 @@ table.legend td.v { text-align: right; white-space: nowrap; }
 .legend .sw { display: inline-block; width: 34px; height: 0; border-top: 2.5px solid; vertical-align: middle; }
 :root { --l1: #8A6A3B; --l2: #3F6274; --l3: #A2513A; --l4: #55621F; --l5: #6A5F7A; --l6: #B5762F; }
 :root[data-ground="dark"] { --l1: #D9B27A; --l2: #8FB4C8; --l3: #E08F72; --l4: #B3C46E; --l5: #B7A8CC; --l6: #E5A75E; }
+
+/* G7 I5 chart settings and export */
+.settings { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s5); margin: var(--s4) 0; }
+.settings label { display: flex; gap: var(--s2); align-items: center; color: var(--ink-soft); }
+.settings select { font: inherit; padding: var(--s1) var(--s2); }
+.exports { display: flex; gap: var(--s2); flex-wrap: wrap; margin: var(--s2) 0 var(--s3); }
+.exports button { font: inherit; font-size: 14px; padding: var(--s1) var(--s3); cursor: pointer; }

@@ -83,3 +83,15 @@ I1 first, because I2, I4 and the legend all depend on it. Then I2 + I4, then I3,
 1. Approve I1 (schema and API change)?
 2. Which commodities get a commodity view first? DAP, phosphate rock and ammonia match the G6 compare groups.
 3. Should the outlook wording thresholds follow the unusual-move rule (multiples of typical monthly error), or fixed percentages?
+
+## I6 release dates — built (owner approved 2026-12-11)
+
+`releases.py` builds one row per source held, with no network call: the latest month held, the release date when the source states it (Eurostat's "LAST UPDATE"), and the next expected release. Expected dates are estimates, labelled as such, from each publisher's rhythm. The World Bank Pink Sheet comes out on the second working day of the month. The BLS PPI comes out around the 15th of the month after next. Eurostat Comext adds a month about once a month, around its last update day. Each row links to the publisher's calendar. `/api/state` carries `releases`; the guide shows them under "Release dates". Public holidays are not known, so a date can be a day early.
+
+## I5 chart settings and export — built (owner approved 2026-12-11)
+
+The commodity view has a time span (1, 3, 5 (default), 10 years or all) and a frequency (monthly, quarterly, yearly). Both are kept in the address (`span`, `f`). Quarterly and yearly values are the average of one series' own months, and a period is drawn only when every month in it is published, so a thin or missing month never makes a partial average. Each chart has "Download CSV" (one column per line, empty cell = no value, sources listed; cells starting with = + - @ are neutralised) and "Download PNG" (the chart with a caption). Both are made in the browser; nothing leaves the machine.
+
+## I7 methodology as questions — built (owner approved 2026-12-11)
+
+`/methodology` is now a page (`web/methodology.html|js`) that reads `specs/methodology.txt` unchanged from `/methodology.txt` and shows each section under a plain question, with an "In short" summary box written for the page. The full text stays below each summary; indented tables stay as they are. Sections not in the question list still appear, under their own heading, so a new method section is never hidden.

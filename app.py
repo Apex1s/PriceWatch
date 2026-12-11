@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parent
 
 class Runtime:
     def __init__(self,path,licensed_config=None):
-        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None
+        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None; self.es_update=None
         import licensed as _lic
         if licensed_config and _lic.enabled(licensed_config):  # G6: licensed values live in their own database beside the main one; "enabled": false switches them off
             from licensed import LicensedStore
@@ -50,7 +50,7 @@ class Runtime:
                 wb,report=worldbank.load(); batch=batch+wb
                 try:  # G8: an open secondary source; its failure keeps the stored values and does not stop the run
                     import eurostat
-                    es,es_rep=eurostat.load(); batch=batch+es
+                    es,es_rep=eurostat.load(); batch=batch+es; self.es_update=es_rep.get('last_update'); ev(agent,'done',f"Eurostat Comext dataset last updated {self.es_update}")
                 except Exception as e:
                     logging.exception('Eurostat fetch failed');ev(agent,'error',f'Eurostat Comext not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None
@@ -76,10 +76,14 @@ class Runtime:
     def state(self,after=None):
         s=self.store;last=s.rows('select seen from runs order by rowid desc limit 1')
         ev=s.rows('select * from (select * from events order by id desc limit 180) order by id') if after is None else s.rows('select * from events where id>? order by id limit 500',(after,))
-        alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level from rules')
+        alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level,direction from rules')
         if self.lic:
-            alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level from rules')
-        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None)
+            alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level,direction from rules')
+        from releases import schedule
+        if self.es_update is None:  # I6: after a restart, read the release date back from the last refresh that reported it
+            r=s.rows("select message from events where message like 'Eurostat Comext dataset last updated %' order by id desc limit 1")
+            if r: self.es_update=r[0]['message'].rsplit('updated ',1)[1]
+        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None,releases=schedule(self.light,eurostat_update=self.es_update))
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
         if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')
@@ -129,7 +133,7 @@ def make_server(path,port,licensed_config=None):
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}"]+([s['headline']['text']] if s.get('headline') else [])+[s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
-            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'web/methodology.html','/methodology.txt':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:
                 base=(ROOT/'web').resolve(); f=(base/path.lstrip('/')).resolve();
                 if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})
@@ -146,7 +150,8 @@ def make_server(path,port,licensed_config=None):
                 if self.path=='/api/run':
                     if not rt.start():return self.send(409,{'error':'Worker already running'})
                     return self.send(202,{'started':True})
-                if self.path=='/api/rules': rt.store_for(d['series_id']).rule(d['series_id'],d['level']);return self.send(200,{'saved':True})
+                if self.path=='/api/rules': rt.store_for(d['series_id']).rule(d['series_id'],d['level'],d.get('direction','above'));return self.send(200,{'saved':True})
+                if self.path=='/api/rules/delete': rt.store_for(d['series_id']).delete_rule(d['series_id']);return self.send(200,{'deleted':True})
                 if self.path=='/api/ask':return self.send(200,rt.answer(d['series_id'],d['question']))
                 return self.send(404,{'error':'Not found'})
             except (ValueError,TypeError,KeyError,OverflowError,TimeoutError):return self.send(400,{'error':'Invalid request values'})

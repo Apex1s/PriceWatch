@@ -22,7 +22,7 @@ Status: **Met** · **Partial** · **Gap** · **Untested** (implemented, no test 
 - **A1** `_monthly_prices` treats two dates in one month as an error, so the UI says "insufficient history" instead of the real reason. Minor; BLS data is one point per month.
 - **A2** After a run fails, `PW.worker` returns `idle` for every station once `running` is false, so the error is visible only in the event log, not on the station. PW3 says "see errors".
 - **A3** If a refresh is already running when the daily timer fires, `rt.start()` returns False and the next try is 24 h later. Nothing is logged.
-- **A4** Rules can only alert "at or above" and cannot be deleted. The spec doesn't require more; note it for users.
+- **A4** Rules can only alert "at or above" and cannot be deleted. The spec doesn't require more; note it for users. **Done 2026-12-11 (owner approved):** a rule now has a direction (`above` default, or `below`) and can be deleted; recorded alerts stay. Schema: `rules.direction` added in place on open.
 - **A5** No test reopens the same database to prove PW5. Cheap to add.
 - **A6** No measurement of the <500 ms target.
 - **A7** Unusual moves are neither flagged nor discarded. Needs a rule (e.g. month-on-month change beyond N× historical MAE) — methodology decision for the owner.

@@ -33,7 +33,7 @@
     <div>
       <p class="cap">Local thresholds · evidence-only answers</p>
       <h1>Signals</h1>
-      <p>Set a level for each series you watch. PriceWatch records an alert once when the latest official observation is at or above your level, and again only after it has dropped below and crossed back. Everything stays on this computer.</p>
+      <p>Set a level for each series you watch. PriceWatch records an alert once when the latest official observation reaches your level (at or above, or at or below, as you choose), and again only after it has dropped below and crossed back. Everything stays on this computer.</p>
     </div>
     <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
   </div>
@@ -50,9 +50,12 @@
       <div class="panel" id="rulePanel">
         <div id="ruleFacts"></div>
         <form id="ruleForm">
-          <label for="level">Alert me when the latest observation is at or above <span id="unit"></span></label>
+          <label for="dir">Alert me when the latest observation is</label>
+          <div class="row"><select id="dir"><option value="above">at or above</option><option value="below">at or below</option></select></div>
+          <label for="level">this level <span id="unit"></span></label>
           <div class="row"><input id="level" type="number" step="any" min="0" required inputmode="decimal" placeholder="Positive level"><button type="submit">Save level</button></div>
           <p class="hint">Saving a new level replaces the previous one for this series. The check runs now and after every refresh.</p>
+          <p class="row"><button type="button" id="delRule" class="quiet">Delete this level</button></p>
         </form>
         <p id="ruleMsg" role="status"></p>
       </div>

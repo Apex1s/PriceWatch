@@ -46,3 +46,7 @@ input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 
   .signals { grid-template-columns: 1fr; }
   .alerts li { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* A4 */
+button.quiet { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); }
+#ruleForm select { font: inherit; padding: var(--s2) var(--s3); }

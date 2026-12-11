@@ -19,7 +19,7 @@ const PW = (() => {
     return {last,prev,change:prev?last.value-prev.value:null,pct:prev?(last.value-prev.value)/prev.value*100:null,low12:Math.min(...year),high12:Math.max(...year),months12:year.length,flags:Array.isArray(series.flags)?series.flags.length:0,lastFlag:Array.isArray(series.flags)&&series.flags.length?series.flags.at(-1):null};}
   function merge(events,incoming,cap=500){const seen=new Set(events.map(e=>e.id));return ordered(events.concat((incoming||[]).filter(e=>e&&!seen.has(e.id)))).slice(-cap);}
   function target(event,ids){if(!event||event.status!=='handoff')return null;const to=String(event.message||'').split('→').pop().trim().toLowerCase();return ids.includes(to)?to:null;}
-  function signal(series,rule){const sum=series&&series.summary,last=points(series&&series.points).at(-1)||(sum&&sum.last?points([sum.last]).at(-1):null)||null,level=rule&&Number.isFinite(rule.level)?rule.level:null;if(level===null)return {last,level,gap:null,state:'none'};if(!last)return {last,level,gap:null,state:'below'};return {last,level,gap:last.value-level,state:last.value>=level?'above':'below'};}
+  function signal(series,rule){const sum=series&&series.summary,last=points(series&&series.points).at(-1)||(sum&&sum.last?points([sum.last]).at(-1):null)||null,level=rule&&Number.isFinite(rule.level)?rule.level:null;if(level===null)return {last,level,gap:null,state:'none'};if(!last)return {last,level,gap:null,state:'below'};const direction=rule.direction==='below'?'below':'above';return {last,level,direction,gap:last.value-level,state:last.value>=level?'above':'below',hit:direction==='below'?last.value<=level:last.value>=level};}
   function link(raw){try{const u=new URL(raw);return ['https:','http:'].includes(u.protocol)?u.href:null}catch{return null}}
   // Screen 4: the weekly brief, grouped by market, from each series' summary (latest observations, never averaged across series).
   function brief(series,today=new Date()){const rows=(series||[]).filter(s=>s&&s.summary&&s.summary.last).map(s=>{const m=s.summary,last=m.last;return {id:s.id,name:s.name,unit:s.unit,market:s.market||'fertilizers-other',last,pct:m.pct,change:m.change,flagged:!!(m.lastFlag&&m.lastFlag.date===last.date),stale:stale(last.date,today),age:age(last.date,today)};});
@@ -55,6 +55,11 @@ const PW = (() => {
     return {id:s.id,name:s.name||s.id,market:s.market||'fertilizers-other',commodity:d.commodity||null,commodity_label:d.commodity_label||null,where:d.route||d.location||null,
       incoterm:d.incoterm||null,side:d.market_side||null,type:d.price_type||null,spec:d.spec||null,unit:s.unit||null,approach:d.approach||null,latest:last?last.date:null};}
   function matches(row,query){const q=String(query||'').trim().toLowerCase();if(!q)return true;return q.split(/\s+/).every(w=>Object.values(row).some(v=>v!=null&&String(v).toLowerCase().includes(w)));}
-  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
+  // G7 I5: quarterly or yearly values are averages of one series' own published months; a period is kept only when every month is published.
+  function resample(rows,freq){const p=points(rows);if(freq!=='q'&&freq!=='y')return p;const step=freq==='q'?3:12,g=new Map();
+    for(const q of p){const [y,m]=q.date.split('-').map(Number),k=Math.floor((y*12+m-1)/step);(g.get(k)||g.set(k,[]).get(k)).push(q.value);}
+    return [...g].filter(([,v])=>v.length===step).sort((a,b)=>a[0]-b[0]).map(([k,v])=>{const n=k*step;return {date:`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}-01`,value:v.reduce((a,b)=>a+b,0)/step};});}
+  function csv(rows){const risky=/^[=+\-@]/,cell=v=>{const t=v==null?'':String(v);return /[",\n\r]/.test(t)||risky.test(t)?'"'+(risky.test(t)?"'":'')+t.replace(/"/g,'""')+'"':t;};return rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
+  return {points,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

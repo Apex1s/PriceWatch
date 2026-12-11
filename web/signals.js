@@ -55,7 +55,7 @@
         <th scope="row"><button type="button" data-id="${esc(s.id)}">${esc(short(s))}</button></th>
         <td class="sec">${esc(s.section || '—')}</td>
         <td>${sig.last ? fmt(sig.last.value, 1) + ' · ' + esc(month(sig.last.date)) : '—'}</td>
-        <td>${sig.level === null ? '<span class="empty">none</span>' : fmt(sig.level, 1)}</td>
+        <td>${sig.level === null ? '<span class="empty">none</span>' : (sig.direction === 'below' ? '≤ ' : '≥ ') + fmt(sig.level, 1)}</td>
         <td>${sig.gap === null ? '—' : esc(signed(sig.gap, 1))}</td>
         <td><span class="state ${sig.state}">${{above: 'At or above', below: 'Below', none: 'No level'}[sig.state]}</span></td>
         <td>${last ? esc(new Date(last.ts).toLocaleDateString()) : '—'}</td>
@@ -68,6 +68,7 @@
     const s = current();
     const disabled = !s || !online || saving;
     for (const el of $('ruleForm').elements) el.disabled = disabled;
+    $('delRule').hidden = !s || !ruleFor(s.id);
     if (!s) { $('ruleFacts').innerHTML = '<p class="empty">Select a series in the table above.</p>'; return; }
     applyField(s);
     const sig = PW.signal(s, ruleFor(s.id));
@@ -76,7 +77,7 @@
     $('unit').textContent = '(' + s.unit + ')';
     $('ruleFacts').innerHTML = `<dl>
       <dt>Latest observation</dt><dd>${sig.last ? fmt(sig.last.value) + ' ' + esc(s.unit) + ' · ' + esc(month(sig.last.date)) + ' · source data ' + esc(PW.ageText(PW.age(sig.last.date))) : '—'}</dd>
-      <dt>Saved level</dt><dd>${sig.level === null ? 'None saved for this series' : fmt(sig.level) + ' ' + esc(s.unit)}</dd>
+      <dt>Saved level</dt><dd>${sig.level === null ? 'None saved for this series' : 'Alert at or ' + sig.direction + ' ' + fmt(sig.level) + ' ' + esc(s.unit) + (sig.hit ? ' · reached' : ' · not reached')}</dd>
       <dt>State</dt><dd>${sig.state === 'none' ? 'No alert can fire until a level is saved.' : sig.state === 'above' ? 'Latest is at or above your level (' + esc(signed(sig.gap)) + ').' : 'Latest is below your level (' + esc(signed(sig.gap)) + ').'}</dd>
     </dl>`;
   }
@@ -146,15 +147,15 @@
 
   $('ruleForm').addEventListener('submit', async e => {
     e.preventDefault();
-    const s = current(), level = $('level').valueAsNumber;
+    const s = current(), level = $('level').valueAsNumber, direction = $('dir').value;
     if (!s) return;
     if (!Number.isFinite(level) || level <= 0) { $('ruleMsg').textContent = 'Enter a positive number in ' + s.unit + '.'; return; }
     saving = true; renderRule(); $('ruleMsg').textContent = 'Saving…';
     try {
-      await api('/api/rules', {series_id: s.id, level});
+      await api('/api/rules', {series_id: s.id, level, direction});
       await poll();
       const saved = ruleFor(s.id);
-      $('ruleMsg').textContent = saved && saved.level === level ? `Saved: ${fmt(level)} ${s.unit}. ${PW.signal(s, saved).state === 'above' ? 'The latest observation is already at or above it, so an alert is recorded.' : 'No alert yet: the latest observation is below it.'}` : 'Sent; waiting for the coordinator to confirm.';
+      $('ruleMsg').textContent = saved && saved.level === level ? `Saved: ${fmt(level)} ${s.unit}. ${PW.signal(s, saved).hit ? 'The latest observation already reaches it, so an alert is recorded.' : 'No alert yet: the latest observation has not reached it.'}` : 'Sent; waiting for the coordinator to confirm.';
       $('level').value = '';
     } catch (err) { $('ruleMsg').textContent = 'Not saved: ' + err.message; }
     finally { saving = false; render(); }
@@ -178,4 +179,16 @@
 
   poll();
   setInterval(poll, 3000);
+
+  $('delRule').addEventListener('click', async () => {
+    const s = current();
+    if (!s || !ruleFor(s.id)) return;
+    saving = true; renderRule(); $('ruleMsg').textContent = 'Deleting…';
+    try {
+      await api('/api/rules/delete', {series_id: s.id});
+      await poll();
+      $('ruleMsg').textContent = ruleFor(s.id) ? 'Sent; waiting for the coordinator to confirm.' : 'Level deleted. Alerts already recorded stay in the inbox.';
+    } catch (err) { $('ruleMsg').textContent = 'Not deleted: ' + err.message; }
+    finally { saving = false; render(); }
+  });
 })();

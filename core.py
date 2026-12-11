@@ -21,6 +21,7 @@ class Store:
             create table if not exists rules(series_id text primary key,level real,active int default 0);
             create table if not exists alerts(id integer primary key,series_id text,level real,message text,ts text);
             ''')
+            if 'direction' not in [r[1] for r in c.execute('pragma table_info(rules)')]: c.execute("alter table rules add column direction text not null default 'above'")  # A4: at or below
     @contextmanager
     def db(self):
         c=sqlite3.connect(self.path,timeout=10); c.row_factory=sqlite3.Row
@@ -52,16 +53,21 @@ class Store:
             g=groups.setdefault(r['sid'],{'points':[]}); g.update(json.loads(r['meta'])); g['points'].append({'date':r['date'],'value':r['value']})
         return list(groups.values())
     def audit(self,sid): return self.rows('select date,value,seen,run,meta,digest from observations where sid=? order by id desc',(sid,))
-    def rule(self,sid,level):
+    def rule(self,sid,level,direction='above'):
         number(level)
+        if direction not in ('above','below'): raise ValueError('Direction must be above or below')
         with self.db() as c:
             if not c.execute('select 1 from observations where sid=? limit 1',(sid,)).fetchone(): raise ValueError('Unknown series')
-            c.execute('insert into rules values(?,?,0) on conflict(series_id) do update set level=excluded.level,active=0 where rules.level!=excluded.level',(sid,level))
+            c.execute('insert into rules(series_id,level,active,direction) values(?,?,0,?) on conflict(series_id) do update set level=excluded.level,direction=excluded.direction,active=0 where rules.level!=excluded.level or rules.direction!=excluded.direction',(sid,level,direction))
         self.evaluate()
+    def delete_rule(self,sid):
+        """A4: remove the level; alerts already recorded stay in the inbox."""
+        with self.db() as c:
+            if not c.execute('delete from rules where series_id=?',(sid,)).rowcount: raise ValueError('No rule for this series')
     def evaluate(self):
         with self.db() as c:
             c.execute('begin immediate')
             for r in c.execute('select * from rules').fetchall():
-                p=c.execute('select value,date from observations where sid=? order by date desc,id desc limit 1',(r['series_id'],)).fetchone(); active=p['value']>=r['level']
-                if active and not r['active']: c.execute('insert into alerts(series_id,level,message,ts) values(?,?,?,?)',(r['series_id'],r['level'],f"{p['date']}: {p['value']:g} at or above {r['level']:g}",now()))
+                p=c.execute('select value,date from observations where sid=? order by date desc,id desc limit 1',(r['series_id'],)).fetchone(); below=r['direction']=='below'; active=p['value']<=r['level'] if below else p['value']>=r['level']
+                if active and not r['active']: c.execute('insert into alerts(series_id,level,message,ts) values(?,?,?,?)',(r['series_id'],r['level'],f"{p['date']}: {p['value']:g} at or {'below' if below else 'above'} {r['level']:g}",now()))
                 c.execute('update rules set active=? where series_id=?',(active,r['series_id']))

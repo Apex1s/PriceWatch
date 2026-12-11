@@ -109,10 +109,18 @@
 
 - **G8 Eurostat connector** on `feat/eurostat-connector` (owner approved 2026-12-11). `eurostat.py` adds 5 open series (EU imports from Morocco, EUR/t unit values: DAP, MAP, TSP, phosphoric acid, phosphate rock), 5,000 t minimum, non-fatal if Eurostat is down. Running app: 79 series. Tests: 68 Python, 21 JS.
 
+- `feat/eurostat-connector` merged into `main` (`06676a0`) and pushed.
+- Owner approved all remaining items (2026-12-11). Built as a branch chain, not merged: `feat/rules-a4` → `feat/release-dates` → `feat/chart-settings` → `feat/methodology-qa`.
+  - **A4**: a rule has a direction (at or above, the default, or at or below) and can be deleted; recorded alerts stay. Schema: `rules.direction` column added on open. `/api/rules/delete`.
+  - **G7 I6**: `releases.py`; `/api/state` carries `releases`. The guide shows "Release dates": latest month held, release date when stated (Eurostat), next expected (labelled estimate) and the publisher's calendar. The Eurostat update date is logged as a refresh event and read back after a restart.
+  - **G7 I5**: commodity view time span (1/3/5/10 years/all) and frequency (monthly; quarterly or yearly averages within one series, complete periods only), kept in the address; CSV and PNG download per chart, made in the browser.
+  - **G7 I7**: `/methodology` as questions with summary boxes; text unchanged, plain text at `/methodology.txt`.
+  - Checked in the running app. One startup refresh failed with a passing URLError; the next one completed.
+  - Tests: 71 Python, 24 JS.
+
 ### Next
-1. Merge `feat/eurostat-connector` (contains `fix/licensed-off` and the G8 spec) into `main` (owner's OK).
-2. Remaining G7 items, each with the owner's OK: I6 release dates, I5 chart settings and export, I7 methodology as questions.
-3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
+1. Merge `feat/methodology-qa` (holds A4, I6, I5 and I7) into `main` (owner's OK).
+2. Open gaps: no open, current source for ammonia, sulphur or Moroccan freight.
 
 ### Blocked
 - Nothing.

@@ -47,9 +47,19 @@ class LicensedStore(Store):
         return {r['sid']: {'source': r['source'], 'points': json.loads(r['points'])} for r in self.rows('select * from outlooks')}
 
 
+def enabled(path=CONFIG):
+    """True when a mapping exists and the owner has not switched it off with "enabled": false."""
+    if not path or not Path(path).exists():
+        return False
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8-sig')).get('enabled', True) is not False
+    except (ValueError, AttributeError):
+        return True  # a broken file is reported by config(), not silently treated as off
+
+
 def config(path=CONFIG):
-    """The owner's mapping, validated, or None when there is none (the feature is then off)."""
-    if not Path(path).exists():
+    """The owner's mapping, validated, or None when there is none or it is switched off (the feature is then off)."""
+    if not enabled(path):
         return None
     cfg = json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if not isinstance(cfg, dict) or not isinstance(cfg.get('folder'), str) or not isinstance(cfg.get('files'), list):

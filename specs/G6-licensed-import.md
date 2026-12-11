@@ -55,3 +55,7 @@ Family 1 only, monthly or weekly prices, because it fits the existing series mod
   - Fertilizer Week freight on six Moroccan routes: phosphate rock and phosphoric acid to west coast India, phosphoric acid to northwest Europe, sulphur from the Middle East and the Black Sea, ammonia from Yuzhnyy. The file does not state the unit; the basis says so.
   - Publisher forecasts are labelled with their issue month, read from the file name. The owner has no ongoing access to Argus or CRU forecasts, so the chart says no newer issue is available. Scoring past publisher forecasts is dropped for that reason.
   - Weekly points and ranges are served with the full series only (`/api/series`), not with every state poll.
+
+## 8. Switched off (owner, 2026-12-11)
+
+The licensed files stopped updating: Argus and CRU end in March or April 2026, Fertilizer Week in April 2026 (ammonia cfr Morocco in April 2021). The owner asked not to use them. The mapping now carries `"enabled": false`. With that setting, no licensed file is read, and no licensed series appears anywhere (desk, commodity views, sentences, brief, catalog). The mapping, the files and `data/licensed.sqlite` are kept unchanged, so setting `"enabled": true` restores everything. Replacement: an open, free, no-key source (spec G8, to be drafted).

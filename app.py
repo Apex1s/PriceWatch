@@ -11,7 +11,8 @@ ROOT=Path(__file__).resolve().parent
 class Runtime:
     def __init__(self,path,licensed_config=None):
         self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None
-        if licensed_config and Path(licensed_config).exists():  # G6: licensed values live in their own database beside the main one
+        import licensed as _lic
+        if licensed_config and _lic.enabled(licensed_config):  # G6: licensed values live in their own database beside the main one; "enabled": false switches them off
             from licensed import LicensedStore
             self.lic=LicensedStore(str(Path(path).with_name('licensed.sqlite')))
         self.reload()
@@ -41,12 +42,17 @@ class Runtime:
         run=('seed-' if seed else 'refresh-')+uuid.uuid4().hex[:12]; agent='control'; ev=lambda a,s,m:self.store.event(run,a,s,m)
         try:
             ev(agent,'start','Opening local snapshot' if seed else 'Starting source refresh'); ev(agent,'handoff','Dispatch → scout'); agent='scout'; ev(agent,'start','Reading bundled source snapshot' if seed else 'Fetching official series')
-            report=None
+            report=None;es=[];es_rep=None
             if seed: batch=json.loads((ROOT/'data/seed.json').read_text(encoding='utf-8-sig'))
             else:
                 import feeds,worldbank
                 batch=feeds.load()
                 wb,report=worldbank.load(); batch=batch+wb
+                try:  # G8: an open secondary source; its failure keeps the stored values and does not stop the run
+                    import eurostat
+                    es,es_rep=eurostat.load(); batch=batch+es
+                except Exception as e:
+                    logging.exception('Eurostat fetch failed');ev(agent,'error',f'Eurostat Comext not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None
             if self.lic:
                 try:
@@ -55,8 +61,9 @@ class Runtime:
                     if lic: ev(agent,'done',f"{len(lic[0])} licensed series from {len(lic[2]['files'])} local files (private)")
                 except Exception as e:
                     logging.exception('Licensed import failed');ev(agent,'error',f'Licensed files not imported: {type(e).__name__}: {e}'[:300])
-            ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)} BLS + {len(wb)} World Bank series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
+            ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)-len(es)} BLS + {len(wb)} World Bank + {len(es)} Eurostat series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
             if report and (report['rejected'] or report['error_cells']): ev(agent,'done','Rejected, not filled: '+'; '.join(f"{k} {', '.join(v)}" for k,v in report['rejected'].items())+('; error cells: '+', '.join(f'{k} ×{n}' for k,n in report['error_cells'].items()) if report['error_cells'] else ''))
+            if es_rep and es_rep['thin_months']: ev(agent,'done','Eurostat months under 5,000 t left out, not filled: '+'; '.join(f"{k} ×{len(v)}" for k,v in es_rep['thin_months'].items()))
             if report and report['new_headers']: ev(agent,'done','New World Bank headers not ingested (review first): '+', '.join(report['new_headers']))
             if lic:
                 self.lic.ingest(lic[0],run);self.lic.save_outlooks(lic[1]);self.lic.save_details(lic[2].get('details',{}));r=lic[2]

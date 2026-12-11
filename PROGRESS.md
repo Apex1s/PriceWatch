@@ -102,8 +102,15 @@
 - `feat/commodity-catalog` merged into `main` (`d15fe87`) and pushed.
 - **G7 I3 monthly sentence** on `feat/outlook-sentences` (owner approved 2026-12-11). Method v1.3 in `specs/methodology.txt`: one sentence per series about its latest month (direction, size, year on year), never a cause. Size words use the series' own typical monthly move, as the flags do (<0.5 small, 0.5-1.5 typical, >1.5-3 large, >3 unusual = flagged months). `analytics_pw.headline`; each series carries `headline`. Shown on the desk series detail, in "In words" under each brief table, and in `/brief`. Desk method label now v1.3. On the real data: 88 sentences, 38 small, 30 typical, 18 large, 2 unusual. Tests: 63 Python, 21 JS.
 
+- `feat/outlook-sentences` merged into `main` (`2504439`) and pushed.
+- **Licensed import switched off** on `fix/licensed-off` (owner, 2026-12-11: Argus and CRU stop in March/April 2026, Fertilizer Week too). New `"enabled": false` setting in the owner's mapping (`licensed.enabled()`); with it no licensed series is read or shown. The owner's mapping now has it; files and `licensed.sqlite` kept. The running app shows 74 series (was 88). G6 section 8. Owner approved web research for an open replacement source (spec G8, next).
+
+- **G8 draft** on `docs/g8-open-trade` (from `fix/licensed-off`): web research for an open replacement. Eurostat Comext (EU imports from Morocco, monthly, no key, data to Sep 2026) proposed for DAP, MAP, TSP, phosphoric acid and phosphate rock as trade unit values in EUR/t with a 5,000 t minimum. IMF file stops Dec 2025; UN Comtrade preview has nothing for 2026. Ammonia, sulphur and freight remain without an open current source. Awaiting the owner's review.
+
+- **G8 Eurostat connector** on `feat/eurostat-connector` (owner approved 2026-12-11). `eurostat.py` adds 5 open series (EU imports from Morocco, EUR/t unit values: DAP, MAP, TSP, phosphoric acid, phosphate rock), 5,000 t minimum, non-fatal if Eurostat is down. Running app: 79 series. Tests: 68 Python, 21 JS.
+
 ### Next
-1. Merge `feat/outlook-sentences` (owner's OK).
+1. Merge `feat/eurostat-connector` (contains `fix/licensed-off` and the G8 spec) into `main` (owner's OK).
 2. Remaining G7 items, each with the owner's OK: I6 release dates, I5 chart settings and export, I7 methodology as questions.
 3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 

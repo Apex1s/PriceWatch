@@ -36,7 +36,7 @@
             }
           }
         ],
-        "description": "Each series carries forecast (or null) and forecast_note: a plain-language reason when forecast is null. Each series also carries flags: unusual moves [{date, change, typical, ratio}] per Method v1.1 (change > 3x mean absolute earlier monthly change)."
+        "description": "Each series carries forecast (or null) and forecast_note: a plain-language reason when forecast is null. Each series also carries flags: unusual moves [{date, change, typical, ratio}] per Method v1.1 (change > 3x mean absolute earlier monthly change). Each series also carries descriptors (spec G7, I1): {commodity, commodity_label, location, route, market_side, price_type, incoterm, spec, approach}, each a string or null when the source does not state it. They are read from the series' own id, name and current basis clause; basis stays the authority."
       }
     },
     "/api/crew": {
@@ -202,7 +202,8 @@
           "404": {
             "description": "Unknown series"
           }
-        }
+        },
+        "description": "The series includes descriptors (spec G7, I1)."
       }
     }
   }

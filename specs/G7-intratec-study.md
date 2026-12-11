@@ -83,3 +83,7 @@ I1 first, because I2, I4 and the legend all depend on it. Then I2 + I4, then I3,
 1. Approve I1 (schema and API change)?
 2. Which commodities get a commodity view first? DAP, phosphate rock and ammonia match the G6 compare groups.
 3. Should the outlook wording thresholds follow the unusual-move rule (multiples of typical monthly error), or fixed percentages?
+
+## I6 release dates — built (owner approved 2026-12-11)
+
+`releases.py` builds one row per source held, with no network call: the latest month held, the release date when the source states it (Eurostat's "LAST UPDATE"), and the next expected release. Expected dates are estimates, labelled as such, from each publisher's rhythm. The World Bank Pink Sheet comes out on the second working day of the month. The BLS PPI comes out around the 15th of the month after next. Eurostat Comext adds a month about once a month, around its last update day. Each row links to the publisher's calendar. `/api/state` carries `releases`; the guide shows them under "Release dates". Public holidays are not known, so a date can be a day early.

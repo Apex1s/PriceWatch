@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parent
 
 class Runtime:
     def __init__(self,path,licensed_config=None):
-        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None
+        self.store=Store(path); self.lock=threading.Lock(); self.data=[]; self.light=[]; self.licensed_config=licensed_config; self.lic=None; self.es_update=None
         import licensed as _lic
         if licensed_config and _lic.enabled(licensed_config):  # G6: licensed values live in their own database beside the main one; "enabled": false switches them off
             from licensed import LicensedStore
@@ -50,7 +50,7 @@ class Runtime:
                 wb,report=worldbank.load(); batch=batch+wb
                 try:  # G8: an open secondary source; its failure keeps the stored values and does not stop the run
                     import eurostat
-                    es,es_rep=eurostat.load(); batch=batch+es
+                    es,es_rep=eurostat.load(); batch=batch+es; self.es_update=es_rep.get('last_update')
                 except Exception as e:
                     logging.exception('Eurostat fetch failed');ev(agent,'error',f'Eurostat Comext not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None
@@ -79,7 +79,8 @@ class Runtime:
         alerts=s.rows('select * from alerts order by id desc limit 150'); rules=s.rows('select series_id,level,direction from rules')
         if self.lic:
             alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level,direction from rules')
-        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None)
+        from releases import schedule
+        return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None,releases=schedule(self.light,eurostat_update=self.es_update))
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
         if not s or not isinstance(q,str) or not 0<len(q.strip())<=500: raise ValueError('Select a series and ask a short question')

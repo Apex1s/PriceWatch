@@ -51,6 +51,8 @@
       if (!res.ok) throw Error('Coordinator returned HTTP ' + res.status);
       const state = await res.json(), series = state.series || [];
       renderBrief(series); renderCitations(series);
+      const day = x => x ? new Date(x + 'T12:00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : 'not stated by the source';
+      $('relRows').innerHTML = (state.releases || []).map(r => `<tr><th scope="row">${esc(r.source)}</th><td>${esc(r.held)}</td><td>${esc(day(r.released))}</td><td>${esc(day(r.next))}<br><small>${esc(r.next_note)} · <a href="${esc(r.calendar)}" rel="noreferrer">calendar</a></small></td></tr>`).join('') || '<tr><td colspan="4" class="empty">No source held yet.</td></tr>';
       $('wbFooter').hidden = !series.some(s => String(s.id).startsWith('WB.'));
       $('licFooter').hidden = !series.some(s => String(s.id).startsWith('LIC.'));
       $('notice').textContent = state.asof ? 'Last refresh ' + new Date(state.asof).toLocaleString() + '. Read-only page.' : 'No refresh recorded yet.';

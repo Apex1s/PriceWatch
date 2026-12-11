@@ -142,3 +142,62 @@ def unusual_moves(points, factor=3.0, min_history=11, window=60):
                                   typical=typical, ratio=abs(pct) / typical))
         history.append(abs(pct))
     return flags
+
+
+MONTHS = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December')
+
+
+def _month_name(m):
+    year, month = divmod(m, 12)
+    return f'{MONTHS[month]} {year}'
+
+
+def _num(v):
+    return f'{v:,.2f}'.rstrip('0').rstrip('.') if abs(v) < 1000 else f'{v:,.1f}'.rstrip('0').rstrip('.')
+
+
+def headline(name, unit, points, window=60, min_history=11):
+    """One sentence about the latest month, from the series' own numbers (specs/methodology.txt, v1.3).
+
+    Size words compare the one-month percentage change with the typical change measured as for
+    unusual moves: <0.5 small, 0.5-1.5 typical, >1.5-3 large, >3 unusual. No cause is ever named.
+    Returns {text, pct, typical, ratio, size, yoy_pct} or None for no usable data.
+    """
+    try:
+        prices = _monthly_prices(points)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+    if not prices:
+        return None
+    months = sorted(prices)
+    m, value = months[-1], prices[months[-1]]
+    unit = f' {unit}' if unit else ''
+    out = dict(pct=None, typical=None, ratio=None, size=None, yoy_pct=None)
+    if m - 1 in prices:
+        prev = prices[m - 1]
+        pct = (value - prev) / prev * 100
+        out['pct'] = pct
+        verb = 'was unchanged at' if value == prev else ('rose' if pct > 0 else 'fell') + f' {abs(pct):.1f}% to'
+        text = f'{name} {verb} {_num(value)}{unit} in {_month_name(m)}' + ('' if value == prev else f', from {_num(prev)} in {_month_name(m - 1)}') + '.'
+        history = [abs((prices[k] - prices[k - 1]) / prices[k - 1] * 100) for k in months[:-1] if k - 1 in prices][-window:]
+        if len(history) >= min_history:
+            typical = _mae(history)
+            if typical > 0:
+                ratio = abs(pct) / typical
+                size = 'small' if ratio < 0.5 else 'typical' if ratio <= 1.5 else 'large' if ratio <= 3 else 'unusual'
+                words = {'small': 'A small move for this series', 'typical': 'A typical move for this series',
+                         'large': 'A large move for this series', 'unusual': 'An unusual move for this series'}[size]
+                text += f' {words}: its typical monthly move is {typical:.1f}%.'
+                out.update(typical=typical, ratio=ratio, size=size)
+    else:
+        text = f'{name} was {_num(value)}{unit} in {_month_name(m)}. There is no value for {_month_name(m - 1)}, so no monthly change is stated.'
+    if m - 12 in prices:
+        base = prices[m - 12]
+        yoy = (value - base) / base * 100
+        out['yoy_pct'] = yoy
+        text += (f' Year on year: unchanged from {_month_name(m - 12)}.' if value == base
+                 else f' Year on year: {"up" if yoy > 0 else "down"} {abs(yoy):.1f}% from {_num(base)} in {_month_name(m - 12)}.')
+    else:
+        text += f' There is no value for {_month_name(m - 12)} to compare year on year.'
+    out['text'] = text
+    return out

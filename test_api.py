@@ -31,6 +31,8 @@ class APITest(unittest.TestCase):
   self.assertEqual((urea['market'],urea['section'],urea['summary']['last']['value'],urea['summary']['change']),('fertilizers-other','Fertilizers',312.0,1.0))
   self.assertEqual((ppi['market'],ppi['summary']['prev']),('fertilizers-other',None))
   self.assertEqual((urea['descriptors']['commodity'],urea['descriptors']['approach'],ppi['descriptors']['price_type']),('urea','published price','index'))
+  self.assertTrue(urea['headline']['text'].startswith('World Bank: Urea rose 0.3% to 312 $/mt in December 2025'));self.assertIsNone(urea['headline']['size']);self.assertIn('no monthly change is stated',ppi['headline']['text'])
+  self.assertIn(b'World Bank: Urea rose 0.3%',urlopen(self.url+'/brief').read())
   full=json.loads(urlopen(self.url+'/api/series?id=WB.urea').read());self.assertEqual(len(full['points']),12);self.assertIn('flags',full)
   with self.assertRaises(HTTPError) as e:urlopen(self.url+'/api/series?id=nope')
   self.assertEqual(e.exception.code,404)

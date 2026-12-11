@@ -99,9 +99,12 @@
 - `feat/series-descriptors` merged into `main` (`c5518fe`) and pushed.
 - **G7 I4 catalog and I2 commodity view** on `feat/commodity-catalog` (owner approved 2026-12-11). `/catalog`: one row per series with its descriptors, search over every column, market filter, "not stated" shown. `/commodity`: index of 58 commodities (largest groups first, with publishers); `/commodity?c=<key>`: every series of that commodity as separate lines, last five years, one chart per unit (`$/mt`, `$/t`, `USD/t` share one chart as US dollars per metric tonne, stated on the page; nothing converted), Info legend per line. Desk series detail shows the identity line and links to the commodity view when there are 2+ series. Nav gains Commodities and Catalog on every page. Spec in G7 and `design.md`. Checked in the browser on the real data (DAP: World Bank fob US Gulf plus three fob Morocco lines; freight: 6 routes), light and dark grounds, no sideways scroll at 354 px. Tests: 60 Python, 21 JS.
 
+- `feat/commodity-catalog` merged into `main` (`d15fe87`) and pushed.
+- **G7 I3 monthly sentence** on `feat/outlook-sentences` (owner approved 2026-12-11). Method v1.3 in `specs/methodology.txt`: one sentence per series about its latest month (direction, size, year on year), never a cause. Size words use the series' own typical monthly move, as the flags do (<0.5 small, 0.5-1.5 typical, >1.5-3 large, >3 unusual = flagged months). `analytics_pw.headline`; each series carries `headline`. Shown on the desk series detail, in "In words" under each brief table, and in `/brief`. Desk method label now v1.3. On the real data: 88 sentences, 38 small, 30 typical, 18 large, 2 unusual. Tests: 63 Python, 21 JS.
+
 ### Next
-1. Merge `feat/commodity-catalog` (owner's OK).
-2. Remaining G7 items, each with the owner's OK: I3 outlook sentences, I6 release dates, I5 chart settings and export, I7 methodology as questions.
+1. Merge `feat/outlook-sentences` (owner's OK).
+2. Remaining G7 items, each with the owner's OK: I6 release dates, I5 chart settings and export, I7 methodology as questions.
 3. A4 (optional, needs a spec change and the owner's OK): delete a rule, "at or below" alerts.
 
 ### Blocked

@@ -91,3 +91,7 @@ I1 first, because I2, I4 and the legend all depend on it. Then I2 + I4, then I3,
 ## I5 chart settings and export — built (owner approved 2026-12-11)
 
 The commodity view has a time span (1, 3, 5 (default), 10 years or all) and a frequency (monthly, quarterly, yearly). Both are kept in the address (`span`, `f`). Quarterly and yearly values are the average of one series' own months, and a period is drawn only when every month in it is published, so a thin or missing month never makes a partial average. Each chart has "Download CSV" (one column per line, empty cell = no value, sources listed; cells starting with = + - @ are neutralised) and "Download PNG" (the chart with a caption). Both are made in the browser; nothing leaves the machine.
+
+## I7 methodology as questions — built (owner approved 2026-12-11)
+
+`/methodology` is now a page (`web/methodology.html|js`) that reads `specs/methodology.txt` unchanged from `/methodology.txt` and shows each section under a plain question, with an "In short" summary box written for the page. The full text stays below each summary; indented tables stay as they are. Sections not in the question list still appear, under their own heading, so a new method section is never hidden.

@@ -50,7 +50,7 @@ class Runtime:
                 wb,report=worldbank.load(); batch=batch+wb
                 try:  # G8: an open secondary source; its failure keeps the stored values and does not stop the run
                     import eurostat
-                    es,es_rep=eurostat.load(); batch=batch+es; self.es_update=es_rep.get('last_update')
+                    es,es_rep=eurostat.load(); batch=batch+es; self.es_update=es_rep.get('last_update'); ev(agent,'done',f"Eurostat Comext dataset last updated {self.es_update}")
                 except Exception as e:
                     logging.exception('Eurostat fetch failed');ev(agent,'error',f'Eurostat Comext not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None
@@ -80,6 +80,9 @@ class Runtime:
         if self.lic:
             alerts=sorted(alerts+self.lic.rows('select * from alerts order by id desc limit 150'),key=lambda a:a['ts'],reverse=True)[:150]; rules+=self.lic.rows('select series_id,level,direction from rules')
         from releases import schedule
+        if self.es_update is None:  # I6: after a restart, read the release date back from the last refresh that reported it
+            r=s.rows("select message from events where message like 'Eurostat Comext dataset last updated %' order by id desc limit 1")
+            if r: self.es_update=r[0]['message'].rsplit('updated ',1)[1]
         return dict(series=self.light,running=self.lock.locked(),events=ev,alerts=alerts,rules=rules,asof=last[0]['seen'] if last else None,releases=schedule(self.light,eurostat_update=self.es_update))
     def answer(self,sid,q):
         s=next((s for s in self.data if s['id']==sid),None)
@@ -130,7 +133,7 @@ def make_server(path,port,licensed_config=None):
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}"]+([s['headline']['text']] if s.get('headline') else [])+[s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
-            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'web/methodology.html','/methodology.txt':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:
                 base=(ROOT/'web').resolve(); f=(base/path.lstrip('/')).resolve();
                 if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})

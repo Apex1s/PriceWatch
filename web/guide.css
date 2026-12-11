@@ -34,3 +34,9 @@ section > .head a { font-size: 14px; }
 .inwords { margin-top: var(--s3); font-size: 14px; }
 .inwords summary { cursor: pointer; color: var(--ink-soft); }
 .inwords ul { margin-top: var(--s2); }
+
+/* G7 I7 methodology as questions */
+.summary { border-left: 3px solid var(--accent); background: var(--surface); padding: var(--s3) var(--s4); margin: 0 0 var(--s4); }
+.summary b { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-soft); }
+.summary p { margin: var(--s1) 0 0; }
+.full pre { overflow-x: auto; font-size: 13px; }

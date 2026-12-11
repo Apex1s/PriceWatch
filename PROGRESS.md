@@ -126,9 +126,12 @@
 - `feat/ammonia-sulphur` merged into `main` (`be36b0a`) and pushed.
 - **Refresh retry** on `fix/startup-refresh-retry`: source fetches retry network errors (DNS, refused, timeout) up to 3 times, 10/20/30 s apart, each retry logged as a scout event; layout and value errors still fail at once. Cause seen: DNS lookups on this machine fail for up to about a minute at a time (also mid-session, not only after a restart). Checked twice in the running app: the startup refresh now completes, with retries visible in the events.
 
+- `fix/startup-refresh-retry` merged into `main` (`63b6a3b`) and pushed.
+- **G10 draft** on `docs/g10-morocco-freight` (owner asked for an open Moroccan freight source, 2026-12-11). Freight indices are all paid. Brazil Comex Stat records freight paid per import by origin. Proposed: freight per tonne on Brazil's fertilizer imports from Morocco (Morocco → Brazil, $/t, 2015 to Nov 2026), plus FOB Morocco unit values for MAP and TSP. Awaiting the owner's review.
+
 ### Next
-1. Merge `fix/startup-refresh-retry` into `main` (owner's OK).
-2. Open gap: no open source for Moroccan freight.
+1. Owner review of G10; if approved, build it on `feat/morocco-freight`.
+2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco, DAP fob Morocco.
 
 ### Blocked
 - Nothing.

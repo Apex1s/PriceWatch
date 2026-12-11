@@ -39,6 +39,22 @@ const PW = (() => {
     for(const id of ids){const mine=shown.filter(e=>e.agent===id),last=mine.at(-1);states[id]=!last?'idle':done?(mine.some(e=>e.status==='error')?'error':'idle'):(last.status==='handoff'?'handoff':last.status==='start'?'start':last.status==='error'?'error':'done');}
     const flows=shown.filter(e=>e.status==='handoff').map(e=>({from:e.agent,to:target(e,ids),cargo:String(e.message||'').split('→')[0].trim()})).filter(f=>f.to);
     return {shown,states,flows,done,clock:shown.length?plan[shown.length-1].clock:0,total:plan.length?plan.at(-1).clock:0};}
-  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS};
+  // G7 I2/I4: series identity from descriptors. Unit strings that name the same unit share one chart (relabelling, never conversion).
+  const UNIT_SAME={'$/mt':'usd-mt','$/t':'usd-mt','usd/t':'usd-mt','usd/mt':'usd-mt'};
+  function unitKey(u){const k=String(u||'').trim().toLowerCase();return UNIT_SAME[k]||k;}
+  function unitLabel(key,units){return key==='usd-mt'?'US dollars per metric tonne'+(units.length>1?' (written '+units.join(', ')+')':''):units[0]||'unit not stated';}
+  function identity(d){d=d||{};return [d.route||d.location,d.incoterm,d.market_side,d.price_type,d.spec].filter(Boolean).join(' · ');}
+  function publisher(s){const n=String(s&&s.name||'');return n.includes(':')?n.split(':')[0].trim():'';}
+  function commodities(series){const out=new Map();for(const s of series||[]){const d=s&&s.descriptors;if(!d||!d.commodity)continue;
+      if(!out.has(d.commodity))out.set(d.commodity,{key:d.commodity,label:d.commodity_label||d.commodity,series:[],publishers:[]});
+      const c=out.get(d.commodity);c.series.push(s);const p=publisher(s);if(p&&!c.publishers.includes(p))c.publishers.push(p);}
+    return [...out.values()].sort((a,b)=>b.series.length-a.series.length||a.label.localeCompare(b.label));}
+  function unitGroups(series){const out=new Map();for(const s of series||[]){const k=unitKey(s.unit);if(!out.has(k))out.set(k,{key:k,units:[],series:[]});const g=out.get(k);g.series.push(s);if(s.unit&&!g.units.includes(s.unit))g.units.push(s.unit);}
+    return [...out.values()].map(g=>({...g,label:unitLabel(g.key,g.units)}));}
+  function catalogRow(s){const d=s&&s.descriptors||{},last=s&&s.summary&&s.summary.last;
+    return {id:s.id,name:s.name||s.id,market:s.market||'fertilizers-other',commodity:d.commodity||null,commodity_label:d.commodity_label||null,where:d.route||d.location||null,
+      incoterm:d.incoterm||null,side:d.market_side||null,type:d.price_type||null,spec:d.spec||null,unit:s.unit||null,approach:d.approach||null,latest:last?last.date:null};}
+  function matches(row,query){const q=String(query||'').trim().toLowerCase();if(!q)return true;return q.split(/\s+/).every(w=>Object.values(row).some(v=>v!=null&&String(v).toLowerCase().includes(w)));}
+  return {points,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

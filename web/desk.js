@@ -217,6 +217,8 @@
       ${flags ? `<ul>${flags}</ul>` : '<p>None flagged.</p>'}
       <h3>What this number is</h3>
       <p>${esc(s.basis)}</p>
+      ${(() => { const d = s.descriptors || {}, n = d.commodity ? state.series.filter(x => (x.descriptors || {}).commodity === d.commodity).length : 0, id = PW.identity(d);
+        return (id ? `<p class="ident">${esc(id)}</p>` : '') + (n > 1 ? `<p><a href="/commodity?c=${encodeURIComponent(d.commodity)}">All ${n} ${esc(d.commodity_label)} series side by side</a></p>` : ''); })()}
       <p>${what} No cause is attached to any move unless a source states one.</p>
       <p>${link ? `<a href="${esc(link)}" rel="noreferrer" target="_blank">Official source ↗</a> · ` : ''}${esc(s.license)}</p>`;
   }

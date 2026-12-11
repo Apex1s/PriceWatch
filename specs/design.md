@@ -68,3 +68,9 @@ PW3 allows only reported events, so the "simulation" is a **replay of a real run
 - Flows: each reported handoff lights the pipe segment from its station to the named next station, a granule travels it, and the payload named in the handoff ("Source batch", "Validated history", …) is written over the pipe. Segments already travelled stay faintly lit until the replay ends. A ticker lists the replayed events as they arrive, with the cargo counts the stations reported.
 - Live always wins: if a live run starts, the replay stops and the room returns to live. Back to live (or the end of the replay plus a click) restores the live view; when nothing is replaying, idle stations stay idle.
 - Reduced motion: no travelling granule; states, segments and labels still change step by step.
+
+## Series catalog and commodity view (G7 I4, I2; 2026-12-11)
+
+- **Catalog** (`/catalog`): one table, one row per series, with its descriptors. "Not stated" is shown in soft ink, never left blank. There is a search box and the market tabs as a filter. The row's left border takes the field colour, as in the brief.
+- **Commodity view** (`/commodity?c=`): heading with the commodity name and series count. Then one chart per unit, 610 × 377 as on the desk, with the last five years. Lines take a fixed six-ink set with dash patterns as a second channel, so they read in both grounds and in grey. The Info legend below the chart is a table, one row per line, with its swatch. Without `?c=`, the page lists commodity cards with count and publishers.
+- Both are read-only, show dates on every number, and never average or convert.

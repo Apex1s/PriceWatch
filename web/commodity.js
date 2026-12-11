@@ -1,0 +1,75 @@
+'use strict';
+// Commodity view (G7 I2): every series of one commodity as separate lines, one chart per unit, with an Info legend.
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const fmt = (v, d = 1) => Number.isFinite(v) ? v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}) : '—';
+  const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
+  const mno = iso => { const [y, m] = iso.split('-').map(Number); return y * 12 + m - 1; };
+  const mdate = n => `${Math.floor(n / 12)}-${String(n % 12 + 1).padStart(2, '0')}-01`;
+  const INK = ['var(--l1)', 'var(--l2)', 'var(--l3)', 'var(--l4)', 'var(--l5)', 'var(--l6)'];
+  const DASH = ['', '7 4', '2 3', '10 3 2 3', '4 4', '1 2'];
+  const ns = v => v ? esc(v) : '<span class="ns">not stated</span>';
+  const SPAN = 60;  // months shown: the last five years
+
+  function chart(group, full) {
+    const lines = group.series.map((s, i) => ({s, i, p: PW.points((full.get(s.id) || {}).points)})).filter(l => l.p.length);
+    if (!lines.length) return '<p class="empty">No observations to draw.</p>';
+    const end = Math.max(...lines.map(l => mno(l.p.at(-1).date))), start = end - SPAN + 1;
+    const cut = lines.map(l => ({...l, p: l.p.filter(q => mno(q.date) >= start)})).filter(l => l.p.length);
+    const vals = cut.flatMap(l => l.p.map(q => q.value)), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.0618 || 1;
+    const W = 610, H = 377, L = 55, R = 21, T = 21, B = 34;
+    const x = n => L + (n - start) * (W - L - R) / Math.max(1, end - start), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
+    const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }).join('');
+    const paths = cut.map(l => {
+      const d = l.p.map((q, k) => `${k && mno(q.date) - mno(l.p[k - 1].date) === 1 ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
+      const one = l.p.length === 1 ? `<circle cx="${x(mno(l.p[0].date))}" cy="${y(l.p[0].value)}" r="3" fill="${INK[l.i % 6]}"/>` : '';
+      return `<path d="${d}" fill="none" stroke="${INK[l.i % 6]}" stroke-width="2" stroke-dasharray="${DASH[l.i % 6]}" stroke-linejoin="round"><title>${esc(l.s.name)}</title></path>${one}`;
+    }).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(group.label)}: ${cut.length} series from ${esc(month(mdate(start)))} to ${esc(month(mdate(end)))}, drawn separately">
+      ${grid}${paths}<text x="${L}" y="${H - 8}" font-size="11" fill="var(--ink-soft)">${esc(month(mdate(start)))}</text>
+      <text x="${W - R}" y="${H - 8}" font-size="11" fill="var(--ink-soft)" text-anchor="end">${esc(month(mdate(end)))}</text></svg>`;
+  }
+
+  function legend(group) {
+    return `<div class="matrix"><table class="legend"><caption class="sr">Info: what each line is</caption>
+      <thead><tr><th scope="col">Line</th><th scope="col">Where</th><th scope="col">Terms</th><th scope="col">Side</th><th scope="col">Price type</th><th scope="col">Spec</th><th scope="col">Produced by</th><th scope="col">Unit</th><th scope="col">Latest</th></tr></thead>
+      <tbody>${group.series.map((s, i) => { const d = s.descriptors || {}, last = s.summary && s.summary.last;
+        return `<tr><th scope="row"><span class="sw" style="border-color:${INK[i % 6]};border-top-style:${DASH[i % 6] ? 'dashed' : 'solid'}"></span> ${esc(s.name)}</th>
+          <td>${ns(d.route || d.location)}</td><td>${ns(d.incoterm)}</td><td>${ns(d.market_side)}</td><td>${ns(d.price_type)}</td><td>${ns(d.spec)}</td><td>${ns(d.approach)}</td>
+          <td>${ns(s.unit)}</td><td class="v">${last ? fmt(last.value, 1) + ' · ' + esc(month(last.date)) : '—'}</td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+
+  async function show(c) {
+    $('cap').textContent = `Commodity view · ${c.series.length} series · ${c.publishers.join(', ')}`;
+    $('title').textContent = c.label; document.title = 'PriceWatch · ' + c.label;
+    $('lede').textContent = 'Every series of this commodity, as separate lines. Each keeps its own place, terms and source; none is averaged with another. Last five years of monthly values.';
+    const full = new Map(await Promise.all(c.series.map(async s => {
+      const r = await fetch('/api/series?id=' + encodeURIComponent(s.id), {cache: 'no-store'});
+      return [s.id, r.ok ? await r.json() : {}];
+    })));
+    $('view').innerHTML = PW.unitGroups(c.series).map(g => {
+      const grp = {label: c.label, series: g.series};
+      return `<section class="unitchart"><h2>${esc(g.label)}</h2>${chart(grp, full)}${legend(grp)}</section>`;
+    }).join('') + `<p><a href="/catalog?q=${encodeURIComponent(c.label)}">${esc(c.label)} in the catalog</a> · <a href="/commodity">All commodities</a></p>`;
+  }
+
+  function index(list) {
+    $('view').innerHTML = `<div class="cards">${list.map(c => { const f = PW.palette(c.series[0]);
+      return `<a href="/commodity?c=${encodeURIComponent(c.key)}" style="--c:${f.accent}"><b>${esc(c.label)}</b><span>${c.series.length} series · ${esc(c.publishers.join(', '))}</span></a>`; }).join('')}</div>`;
+  }
+
+  (async () => {
+    try {
+      const res = await fetch('/api/state', {cache: 'no-store'});
+      if (!res.ok) throw Error('Coordinator returned HTTP ' + res.status);
+      const state = await res.json(), list = PW.commodities(state.series || []), key = new URLSearchParams(location.search).get('c');
+      $('notice').textContent = state.asof ? 'Last refresh ' + new Date(state.asof).toLocaleString() + '. Read-only page.' : 'No refresh recorded yet.';
+      const c = key && list.find(x => x.key === key);
+      if (key && !c) { $('view').innerHTML = '<p class="empty">No series for this commodity. <a href="/commodity">All commodities</a></p>'; return; }
+      if (c) await show(c); else index(list);
+    } catch (e) {
+      $('notice').textContent = 'Local coordinator unavailable: ' + e.message;
+    }
+  })();
+})();

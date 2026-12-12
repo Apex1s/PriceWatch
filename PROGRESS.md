@@ -148,9 +148,12 @@ Coverage of the 14 switched-off licensed series:
   - Sulphur ×1: Brazil.
 - **The 6 freight routes have none.** Morocco → Brazil is a different route.
 
+- `chore/handoff-gaps` merged into `main` (`ee61af3`) and pushed.
+- **G11 draft** on `docs/g11-dap-fob-morocco` (2026-12-12): the handoff leads were tested. Argentina's INDEC files give DAP and MAP FOB Morocco and Morocco → Argentina freight (open, to Oct 2026; DAP is sparse). India's TradeStat has a much larger DAP CIF series, on hold because the ministry's site asks for permission to reproduce. Comtrade is too late and the U.S. Census API needs a key. Nothing open found for freight to India, to Europe or into Morocco. Awaiting the owner's review.
+
 ### Next
-1. Test the handoff leads above (India TradeStat first: DAP and acid from Morocco).
-2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco, DAP fob Morocco.
+1. Owner review of G11 (Argentine series; whether to ask India for permission).
+2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered if G11 is approved.
 
 ### Blocked
 - Nothing.

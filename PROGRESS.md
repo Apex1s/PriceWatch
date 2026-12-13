@@ -151,9 +151,11 @@ Coverage of the 14 switched-off licensed series:
 - `chore/handoff-gaps` merged into `main` (`ee61af3`) and pushed.
 - **G11 draft** on `docs/g11-dap-fob-morocco` (2026-12-12): the handoff leads were tested. Argentina's INDEC files give DAP and MAP FOB Morocco and Morocco → Argentina freight (open, to Oct 2026; DAP is sparse). India's TradeStat has a much larger DAP CIF series, on hold because the ministry's site asks for permission to reproduce. Comtrade is too late and the U.S. Census API needs a key. Nothing open found for freight to India, to Europe or into Morocco. Awaiting the owner's review.
 
+- **G11 built** on `feat/indec-connector` (from `docs/g11-dap-fob-morocco`; owner approved 2026-12-13). `indec.py` adds DAP and MAP FOB Morocco and Morocco → Argentina freight ($/t, 2019 to Sep/Oct 2026; DAP sparse, 44 months). Yearly files are cached and downloaded again only when changed. Charts now leave missing months open on the desk and show lone months as dots. Checked on the scratch server: 89 series, two refreshes. The app on port 8765 was not restarted. Tests: 82 Python, 24 JS.
+
 ### Next
-1. Owner review of G11 (Argentine series; whether to ask India for permission).
-2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered if G11 is approved.
+1. Owner: merge and push G11; decide whether to ask India's Department of Commerce for permission (TradeStat).
+2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.
 
 ### Blocked
 - Nothing.

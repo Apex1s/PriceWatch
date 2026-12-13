@@ -1,6 +1,6 @@
 # G11 — DAP fob Morocco and a second Moroccan freight route
 
-Status: **draft for the owner's review** (2026-12-12). Nothing is built until the owner approves it.
+Status: **approved by the owner and built** (2026-12-13). The India question (below) is still open.
 
 ## Why
 
@@ -50,7 +50,16 @@ A new connector, `indec.py` (standard library only):
 
 Freight Morocco → India, Morocco → Europe, and into Morocco: no open monthly source found.
 
-## Open questions for the owner
+## Open question for the owner
 
-1. Approve the three Argentine series, knowing DAP is sparse?
-2. India: ask the Department of Commerce for permission, or leave it out?
+- The three Argentine series were approved on 2026-12-13.
+- India: ask the Department of Commerce for permission, or leave it out?
+
+## Built (2026-12-13)
+
+- `indec.py` reads the yearly files from 2019. It keeps only the Moroccan fertilizer lines, in `data/indec-cache.local.json` (not committed), with each file's `ETag`. Years before the previous one are not asked for again; the last two are downloaded only when changed. Delete the cache file to fetch everything again, for example if INDEC revises an older year.
+- Refused: a changed layout, a file whose line count differs from INDEC's own control total, another year's lines, a missing product, a future month. A missing file for the new year is accepted until the end of March.
+- Live: `AR.dap-ma` 44 months (859 $/t, Sep 2026), `AR.map-ma` 76 (834.06 $/t, Oct 2026), `AR.freight-ma` 80 (39.68 $/t, Oct 2026). Left out: 10, 6 and 3 months. 89 series in all. The second refresh downloaded nothing.
+- The file does not say how goods travelled, so the line is called "Freight". It is grouped with ocean freight in the commodity view.
+- None of the three has a forecast yet: 12 consecutive months are needed.
+- Charts (every series with missing months): the desk chart no longer joins a line across a missing month, and a month with no neighbour is drawn as a dot on the desk and commodity charts. Before, the commodity chart did not show such a month at all.

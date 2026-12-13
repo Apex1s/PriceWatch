@@ -125,6 +125,10 @@
     const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo) * 0.0618 || 1;
     const x = n => L + (n - start) * (W - L - R) / Math.max(1, end - start), y = v => T + (hi + pad - v) * (H - T - B) / (hi - lo + 2 * pad);
     const line = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
+    // History: the line breaks at a month with no value; a month with no neighbour on either side is a dot.
+    const next = (a, b) => !!a && !!b && mno(b.date) - mno(a.date) === 1;
+    const hist = p.map((q, i) => `${next(p[i - 1], q) ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
+    const lone = p.filter((q, i) => !next(p[i - 1], q) && !next(q, p[i + 1])).map(q => `<circle cx="${x(mno(q.date)).toFixed(1)}" cy="${y(q.value).toFixed(1)}" r="2.5" fill="var(--accent-ink)"/>`).join('');
     const idx = new Map(p.map((q, i) => [q.date, i]));
     const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${fmt(v, 0)}</text>`; }).join('');
     const flags = (s.flags || []).filter(f => idx.has(f.date)).map(f => { const i = idx.get(f.date); return `<circle cx="${x(mno(f.date))}" cy="${y(p[i].value)}" r="5" fill="var(--flag)" stroke="var(--surface)" stroke-width="1.5"><title>${esc(month(f.date))}: ${esc(signed(f.change, 1))} (${esc(signed(f.pct, 1))}%), ${fmt(f.ratio, 1)}× typical ${fmt(f.typical, 1)}%</title></circle>`; }).join('');
@@ -134,7 +138,7 @@
       o.points.map(q => `<circle cx="${x(mno(q.date))}" cy="${y(q.value)}" r="2.2" fill="${c}"><title>${esc(o.name)} forecast, ${esc(month(q.date))}: ${fmt(q.value, 1)}</title></circle>`).join(''); }).join('');
     const band = fc ? `<rect x="${x(fcAt) - 8}" y="${y(fc.high)}" width="16" height="${Math.max(2, y(fc.low) - y(fc.high))}" fill="var(--band)" stroke="var(--band-line)"><title>PriceWatch ${esc(fc.target_month)}: ${fmt(fc.low, 1)}–${fmt(fc.high, 1)}</title></rect><circle cx="${x(fcAt)}" cy="${y(fc.prediction)}" r="3.5" fill="var(--band-line)"/><line x1="${x(last)}" x2="${x(fcAt)}" y1="${y(p.at(-1).value)}" y2="${y(fc.prediction)}" stroke="var(--band-line)" stroke-dasharray="3 3"/>` : '';
     const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(s.name)} monthly history from ${esc(p[0].date)} to ${esc(p.at(-1).date)}${(s.flags || []).length ? ', with ' + s.flags.length + ' unusual moves marked' : ''}${shown.length ? ', with ' + shown.length + ' publisher forecasts' : ''}">
-      ${grid}${area}${wline}<path d="${line(p)}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linejoin="round"/>${ahead}${band}${flags}
+      ${grid}${area}${wline}<path d="${hist}" fill="none" stroke="var(--accent-ink)" stroke-width="2" stroke-linejoin="round"/>${lone}${ahead}${band}${flags}
       <text x="${L}" y="${H - 8}" font-size="11" fill="var(--ink-soft)">${esc(month(p[0].date))}</text>
       <text x="${x(last)}" y="${H - 8}" font-size="11" fill="var(--ink-soft)" text-anchor="${end - last >= 6 ? 'middle' : 'end'}">${esc(month(p.at(-1).date))}</text>
       ${end - last >= 6 ? `<text x="${x(end)}" y="${H - 8}" font-size="11" fill="var(--ink-soft)" text-anchor="end">${esc(month(mdate(end)))}</text>` : ''}</svg>`;

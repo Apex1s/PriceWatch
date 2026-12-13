@@ -53,7 +53,7 @@ class Runtime:
         run=('seed-' if seed else 'refresh-')+uuid.uuid4().hex[:12]; agent='control'; ev=lambda a,s,m:self.store.event(run,a,s,m)
         try:
             ev(agent,'start','Opening local snapshot' if seed else 'Starting source refresh'); ev(agent,'handoff','Dispatch → scout'); agent='scout'; ev(agent,'start','Reading bundled source snapshot' if seed else 'Fetching official series')
-            report=None;es=[];es_rep=None;br=[];br_rep=None
+            report=None;es=[];es_rep=None;br=[];br_rep=None;ar=[];ar_rep=None
             if seed: batch=json.loads((ROOT/'data/seed.json').read_text(encoding='utf-8-sig'))
             else:
                 import feeds,worldbank
@@ -69,6 +69,11 @@ class Runtime:
                     br,br_rep=fetch('Comex Stat',comexstat.load,ev); batch=batch+br
                 except Exception as e:
                     logging.exception('Comex Stat fetch failed');ev(agent,'error',f'Comex Stat not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
+                try:  # G11: Argentina INDEC, same rule as Eurostat
+                    import indec
+                    ar,ar_rep=fetch('INDEC',indec.load,ev); batch=batch+ar; ev(agent,'done','INDEC yearly files downloaded: '+(', '.join(map(str,ar_rep['downloaded'])) or 'none, unchanged'))
+                except Exception as e:
+                    logging.exception('INDEC fetch failed');ev(agent,'error',f'INDEC not refreshed (stored values kept): {type(e).__name__}: {e}'[:300])
             lic=None
             if self.lic:
                 try:
@@ -77,9 +82,10 @@ class Runtime:
                     if lic: ev(agent,'done',f"{len(lic[0])} licensed series from {len(lic[2]['files'])} local files (private)")
                 except Exception as e:
                     logging.exception('Licensed import failed');ev(agent,'error',f'Licensed files not imported: {type(e).__name__}: {e}'[:300])
-            ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)-len(es)-len(br)} BLS + {len(wb)} World Bank + {len(es)} Eurostat + {len(br)} Comex Stat series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
+            ev(agent,'done',f'{len(batch)} series received' if report is None else f"{len(batch)-len(wb)-len(es)-len(br)-len(ar)} BLS + {len(wb)} World Bank + {len(es)} Eurostat + {len(br)} Comex Stat + {len(ar)} INDEC series (release {report['release'][:12]}…, sha256 {report['sha256'][:12]}…)");ev(agent,'handoff','Source batch → audit');agent='audit';ev(agent,'start','Checking basis, dates and values');self.store.ingest(batch,run)
             if report and (report['rejected'] or report['error_cells']): ev(agent,'done','Rejected, not filled: '+'; '.join(f"{k} {', '.join(v)}" for k,v in report['rejected'].items())+('; error cells: '+', '.join(f'{k} ×{n}' for k,n in report['error_cells'].items()) if report['error_cells'] else ''))
             if br_rep and br_rep['thin_months']: ev(agent,'done','Comex Stat months under 5,000 t left out, not filled: '+'; '.join(f"{k} ×{len(v)}" for k,v in br_rep['thin_months'].items()))
+            if ar_rep and ar_rep['thin_months']: ev(agent,'done','INDEC months under 5,000 t left out, not filled: '+'; '.join(f"{k} ×{len(v)}" for k,v in ar_rep['thin_months'].items()))
             if es_rep and es_rep['thin_months']: ev(agent,'done','Eurostat months under 5,000 t left out, not filled: '+'; '.join(f"{k} ×{len(v)}" for k,v in es_rep['thin_months'].items()))
             if report and report['new_headers']: ev(agent,'done','New World Bank headers not ingested (review first): '+', '.join(report['new_headers']))
             if lic:

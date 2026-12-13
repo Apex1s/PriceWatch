@@ -74,4 +74,12 @@ def schedule(series, today=None, eurostat_update=None):
         rows.append(dict(source='Brazil Comex Stat', held=_month(held), released=None,
                          next=nxt.isoformat(), next_note='estimate: Brazil publishes the previous month early in each month, within the first working week',
                          calendar='https://comexstat.mdic.gov.br/en/home'))
+    held = _latest(series, 'AR.')
+    if held:
+        nxt = _next_month(_next_month(held)).replace(day=20)
+        while nxt <= today:
+            nxt = _next_month(nxt).replace(day=20)
+        rows.append(dict(source='Argentina INDEC', held=_month(held), released=None,
+                         next=nxt.isoformat(), next_note='estimate: INDEC adds the previous month around the 20th; a month under 5,000 t adds no value here',
+                         calendar='https://comex.indec.gob.ar/'))
     return rows

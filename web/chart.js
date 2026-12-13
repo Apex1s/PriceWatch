@@ -33,7 +33,7 @@ const PWChart = (() => {
     const path = (pts, joined) => pts.map((q, i) => `${i && joined(pts[i - 1], q) ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
     const next = (a, b) => !!a && !!b && mno(b.date) - mno(a.date) === step;
     const grid = yt.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--ink-soft)">${tick(v)}</text>`).join('');
-    const axis = PW.monthTicks(start, end, Math.max(2, Math.floor((W - L - R) / 84))).map(t => {
+    const axis = PW.monthTicks(start, end, Math.max(2, Math.floor((W - L - R) / 84)), Math.max(2, Math.floor((W - L - R) / 48))).map(t => {
       const px = x(t.n), anchor = px > W - R - 24 ? 'end' : px < L + 4 ? 'start' : 'middle';
       return `<line x1="${px}" x2="${px}" y1="${T}" y2="${H - B + 5}" stroke="var(--line)" stroke-opacity=".6"/><text x="${px}" y="${H - 11}" text-anchor="${anchor}" font-size="12" fill="var(--ink-soft)">${t.year ? Math.floor(t.n / 12) : esc(month(t.n))}</text>`;
     }).join('') + `<line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="var(--ink-soft)" stroke-opacity=".5"/>`;

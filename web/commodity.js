@@ -32,7 +32,8 @@
     const grid = [0, 0.382, 0.618, 1].map(t => { const v = lo + t * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${fmt(v, v >= 100 ? 0 : 1)}</text>`; }).join('');
     const paths = cut.map(l => {
       const d = l.p.map((q, k) => `${k && mno(q.date) - mno(l.p[k - 1].date) === step ? 'L' : 'M'}${x(mno(q.date)).toFixed(1)},${y(q.value).toFixed(1)}`).join('');
-      const one = l.p.length === 1 ? `<circle cx="${x(mno(l.p[0].date))}" cy="${y(l.p[0].value)}" r="3" fill="${INK[l.i % 6]}"/>` : '';
+      const apart = (a, b) => !a || !b || mno(b.date) - mno(a.date) !== step;  // no neighbour on either side: a dot, or the value would not show
+      const one = l.p.filter((q, k) => apart(l.p[k - 1], q) && apart(q, l.p[k + 1])).map(q => `<circle cx="${x(mno(q.date)).toFixed(1)}" cy="${y(q.value).toFixed(1)}" r="3" fill="${INK[l.i % 6]}"/>`).join('');
       return `<path d="${d}" fill="none" stroke="${INK[l.i % 6]}" stroke-width="2" stroke-dasharray="${DASH[l.i % 6]}" stroke-linejoin="round"><title>${esc(l.s.name)}</title></path>${one}`;
     }).join('');
     return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(group.label)}: ${cut.length} series from ${esc(month(mdate(start)))} to ${esc(month(mdate(end)))}, drawn separately">

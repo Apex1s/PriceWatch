@@ -74,3 +74,17 @@ PW3 allows only reported events, so the "simulation" is a **replay of a real run
 - **Catalog** (`/catalog`): one table, one row per series, with its descriptors. "Not stated" is shown in soft ink, never left blank. There is a search box and the market tabs as a filter. The row's left border takes the field colour, as in the brief.
 - **Commodity view** (`/commodity?c=`): heading with the commodity name and series count. Then one chart per unit, 610 × 377 as on the desk, with the last five years. Lines take a fixed six-ink set with dash patterns as a second channel, so they read in both grounds and in grey. The Info legend below the chart is a table, one row per line, with its swatch. Without `?c=`, the page lists commodity cards with count and publishers.
 - Both are read-only, show dates on every number, and never average or convert.
+
+## Choose, see, act (2026-12-13, owner request: "make it intuitive to use")
+
+This section replaces the older page layouts above where they differ.
+
+- **Who it serves**: pricing teams (is this quote in line?), commodity teams (what moved this month?), strategists (how do origins and years compare?). Each question should take one choice and no scrolling.
+- **Navigation is named by task**: Prices, Compare, Alerts, All series, then Brief and guide, Methodology, Operations.
+- **Prices** (`/`): the series list stays beside the chart. Fertilizers come first, grouped by product, and each row shows the terms or route, the source, the latest value and the last change. Search with the box or the `/` key; arrows and Enter choose. Below 1080 px the list becomes a bar fixed to the top that opens over the page. The chart follows the choice without scrolling, with the latest value, last change, year on year, 12-month range and next-month range around it. Facts, the side-by-side table and the observation record come after.
+- **Compare** (`/commodity`): commodity, time span and frequency stay in a bar at the top. It opens on DAP instead of an index of cards.
+- **Alerts** (`/signals`): the same series list, the level form first, then only the series that have a level.
+- **All series and the weekly brief**: every series name opens its chart on Prices.
+- **Addresses** keep the choice (`/?s=<id>&span=60`, `/commodity?c=dap&span=60&f=m`, `/signals?s=<id>`), so a view can be bookmarked and Back works.
+- **Every chart** (`web/chart.js`): round values on the vertical axis and evenly spaced dates on the horizontal one, in whole years on long spans. Pointing, touching, or the left and right arrow keys show a cross-hair with the month and value marked on the axes, and a box with each line's value, its change on the period before, unusual moves and the forecast range. A month with no value says "No value published". The cross-hair is left out of PNG exports.
+- **12-month range** means the last 12 calendar months. Before, a series with gaps used its last 12 values, which could reach back years.

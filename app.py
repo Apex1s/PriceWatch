@@ -122,7 +122,7 @@ def summary(s):
     """Latest, previous, change, 12-month range and flags: the card and matrix facts, without sending every point."""
     p=s['points']
     if not p: return None
-    last=p[-1]; prev=p[-2] if len(p)>1 else None; year=[x['value'] for x in p[-12:]]
+    last=p[-1]; prev=p[-2] if len(p)>1 else None; n=lambda d: int(d[:4])*12+int(d[5:7]); year=[x['value'] for x in p if n(x['date'])>n(last['date'])-12]
     return dict(last=last,prev=prev,change=last['value']-prev['value'] if prev else None,pct=(last['value']-prev['value'])/prev['value']*100 if prev else None,
                 low12=min(year),high12=max(year),months12=len(year),flags=len(s['flags']),lastFlag=s['flags'][-1] if s['flags'] else None)
 

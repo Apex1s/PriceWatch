@@ -43,7 +43,7 @@ These are averages of everything shipped that month, contract and spot together.
 | [World Bank Pink Sheet](https://www.worldbank.org/en/research/commodity-markets) | 70 world reference prices |
 | [U.S. BLS](https://www.bls.gov/ppi/) | 4 fertilizer price indexes |
 
-You can also set a price level and get an alert in the app when it is crossed, compare every series of one commodity, and export charts as CSV or PNG.
+You can also set a price level and get an alert in the app when it is crossed, point at any chart to read a month, compare every series of one commodity, and export charts as CSV or PNG.
 
 ## Run it
 

@@ -12,7 +12,7 @@
     $('rows').innerHTML = shown.length ? shown.map(r => {
       const f = PW.palette(series.get(r.id)), many = (counts.get(r.commodity) || 0) > 1;
       const com = r.commodity ? (many ? `<a href="/commodity?c=${encodeURIComponent(r.commodity)}">${esc(r.commodity_label)}</a>` : esc(r.commodity_label)) : cell(null);
-      return `<tr style="--c:${f.accent}"><th scope="row">${esc(r.name)}</th><td>${com}</td><td>${cell(r.where)}</td><td>${cell(r.incoterm)}</td><td>${cell(r.side)}</td>
+      return `<tr style="--c:${f.accent}"><th scope="row"><a href="/?s=${encodeURIComponent(r.id)}">${esc(r.name)}</a></th><td>${com}</td><td>${cell(r.where)}</td><td>${cell(r.incoterm)}</td><td>${cell(r.side)}</td>
         <td>${cell(r.type)}</td><td>${cell(r.spec)}</td><td class="u">${cell(r.unit)}</td><td>${cell(r.approach)}</td><td>${cell(month(r.latest))}</td></tr>`;
     }).join('') : '<tr><td colspan="10" class="empty">No series match.</td></tr>';
     $('count').textContent = `${shown.length} of ${rows.length} series`;

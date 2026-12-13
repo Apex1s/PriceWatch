@@ -15,7 +15,7 @@ const PW = (() => {
     if(sec==='timber'||sec==='other raw materials')return MARKET.cork;
     if(n.includes('phosphat'))return FIELD.phosphate;if(n.includes('nitrogen'))return FIELD.nitrogen;if(n.includes('mixed'))return FIELD.mixed;return FIELD.materials;}
   function stale(lastDate,today=new Date()){return typeof lastDate==='string'&&/^\d{4}-\d{2}/.test(lastDate)&&age(lastDate,today)>3;}
-  function summary(series){const p=points(series&&series.points);if(!p.length)return null;const last=p.at(-1),prev=p.length>1?p.at(-2):null,year=p.slice(-12).map(x=>x.value);
+  function summary(series){const p=points(series&&series.points);if(!p.length)return null;const last=p.at(-1),prev=p.length>1?p.at(-2):null,from=last.date.slice(0,4)*12+ +last.date.slice(5,7)-12,year=p.filter(x=>x.date.slice(0,4)*12+ +x.date.slice(5,7)>from).map(x=>x.value);
     return {last,prev,change:prev?last.value-prev.value:null,pct:prev?(last.value-prev.value)/prev.value*100:null,low12:Math.min(...year),high12:Math.max(...year),months12:year.length,flags:Array.isArray(series.flags)?series.flags.length:0,lastFlag:Array.isArray(series.flags)&&series.flags.length?series.flags.at(-1):null};}
   function merge(events,incoming,cap=500){const seen=new Set(events.map(e=>e.id));return ordered(events.concat((incoming||[]).filter(e=>e&&!seen.has(e.id)))).slice(-cap);}
   function target(event,ids){if(!event||event.status!=='handoff')return null;const to=String(event.message||'').split('→').pop().trim().toLowerCase();return ids.includes(to)?to:null;}
@@ -70,6 +70,20 @@ const PW = (() => {
     for(const q of p){const [y,m]=q.date.split('-').map(Number),k=Math.floor((y*12+m-1)/step);(g.get(k)||g.set(k,[]).get(k)).push(q.value);}
     return [...g].filter(([,v])=>v.length===step).sort((a,b)=>a[0]-b[0]).map(([k,v])=>{const n=k*step;return {date:`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}-01`,value:v.reduce((a,b)=>a+b,0)/step};});}
   function csv(rows){const risky=/^[=+\-@]/,cell=v=>{const t=v==null?'':String(v);return /[",\n\r]/.test(t)||risky.test(t)?'"'+(risky.test(t)?"'":'')+t.replace(/"/g,'""')+'"':t;};return rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
-  return {points,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,source,SOURCES,publisher,commodities,catalogRow,matches};
+  // Chart axes. niceTicks: round values (1, 2, 2.5 or 5 times a power of ten) inside lo..hi. monthTicks: evenly spaced months, whole years when the span is long.
+  function niceTicks(lo,hi,n=5){if(!(hi>lo))return [lo];const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(k=>k*p>=raw*0.999)*p,out=[];for(let i=Math.ceil(lo/s-1e-9);i*s<=hi+s*1e-9;i++)out.push(+(i*s).toPrecision(12));return out;}
+  function monthTicks(start,end,max=8){const step=[1,2,3,6,12,24,60,120,240,480].find(k=>Math.floor(end/k)-Math.ceil(start/k)+1<=max)||480,out=[];for(let n=Math.ceil(start/step)*step;n<=end;n+=step)out.push({n,year:step>=12});return out;}
+  // Picker: one group per commodity that has several series, then the single series by section; fertilizers first, published prices before trade statistics.
+  const FIRST=['dap','map','tsp','phosphate-rock','phosphoric-acid','ammonia','urea','sulphur','potassium-chloride','ocean-freight'];
+  function pickerGroups(series){const out=new Map(),many=new Map(commodities(series).map(c=>[c.key,c.series.length])),mk=MARKETS.map(m=>m[0]);
+    for(const s of series||[]){const d=s.descriptors||{},m=s.market||'fertilizers-other',own=d.commodity&&((many.get(d.commodity)||0)>1||FIRST.includes(d.commodity)),key=own?'c:'+d.commodity:'s:'+m+'|'+(s.section||'');
+      if(!out.has(key))out.set(key,{key,commodity:own?d.commodity:null,label:own?d.commodity_label||d.commodity:s.section||'Other',market:m,series:[]});out.get(key).series.push(s);}
+    const rank=g=>(Math.max(0,mk.indexOf(g.market)))*100+(g.commodity?(FIRST.includes(g.commodity)?FIRST.indexOf(g.commodity):20):50),src=s=>String(s.id).startsWith('WB.')?0:1;
+    for(const g of out.values())g.series.sort((a,b)=>src(a)-src(b));
+    return [...out.values()].sort((a,b)=>rank(a)-rank(b));}
+  // Row label inside a commodity group: the terms and place (or route) that tell its series apart; the plain name elsewhere.
+  function variant(s,commodity){const d=s.descriptors||{},name=String(s.name||s.id).replace(/^(U\.S\. PPI|World Bank|Eurostat|Comex Stat|INDEC): /,''),place=d.route||[d.incoterm,d.location].filter(Boolean).join(' ');
+    const into=/imports? into ([A-Z][a-z]+)/.exec(name),from=/imports from (.+)$/.exec(name),label=FIRST.includes(commodity)&&place?place+(from?', from '+from[1]:into&&!place.includes(into[1])?', to '+into[1]:''):name;return {label,source:source(s.id).short};}
+  return {points,niceTicks,monthTicks,pickerGroups,variant,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,source,SOURCES,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

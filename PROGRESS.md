@@ -159,7 +159,11 @@ Coverage of the 14 switched-off licensed series:
 - **Source labels** on `fix/desk-source-labels` (owner, 2026-12-13): the desk called the Eurostat, Comex Stat and INDEC values an index level, and the guide credited them to BLS. Each source is now defined once in `web/core.js` (`SOURCES`) and used by the desk and the guide; footers and `sources.md` corrected. Tests: 82 Python, 25 JS.
 - `docs/readme` and `fix/desk-source-labels` merged into `main` (`839e27d`) and pushed.
 
+- **Pointer file and graph entry** on `chore/remove-assistant-files` (owner, 2026-12-13): removed from the repository; not merged. Older published commits still contain them.
+- **Usable desk** on `feat/usable-desk` (from the branch above; owner request, 2026-12-13; `specs/design.md`, "Choose, see, act"): series list beside the chart on Prices and Alerts, a fixed choice bar on Compare, dated axes and a pointer readout on every chart (`web/chart.js`, `web/picker.js`). The 12-month range now counts calendar months. README screenshots retaken. Checked on the scratch server at phone, narrow and desktop widths, light and dark. Tests: 82 Python, 30 JS.
+
 ### Next
+0. Owner: review and merge `feat/usable-desk`; then restart the app on port 8765 (the 12-month range fix is in `app.py`) and update the knowledge graph.
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.
 

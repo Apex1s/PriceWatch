@@ -6,6 +6,7 @@
   const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}) : '—';
   const signed = (v, d = 1) => !Number.isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
   const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
+  const go = s => `<a href="/?s=${encodeURIComponent(s.id)}">${esc(short(s))}</a>`;   // opens the series on Prices
   const short = s => String(s.name || s.id).replace(/^U\.S\. PPI: |^World Bank: /, '');
   const NOTES = {
     'U.S. Bureau of Labor Statistics, Producer Price Index': 'Public domain; attribution requested. BLS.gov cannot vouch for data or analyses derived after retrieval: forecasts and flags here are PriceWatch outputs. Monthly, not seasonally adjusted, base 1982 = 100.',
@@ -18,7 +19,7 @@
 
   function row(r, s) {
     const f = PW.palette(s);
-    return `<tr style="--c:${f.accent}"><th scope="row">${esc(short(s))}</th><td class="u">${esc(r.unit || '')}</td>
+    return `<tr style="--c:${f.accent}"><th scope="row">${go(s)}</th><td class="u">${esc(r.unit || '')}</td>
       <td>${fmt(r.last.value, 2)}</td><td>${esc(month(r.last.date))}</td><td>${Number.isFinite(r.pct) ? esc(signed(r.pct)) + '%' : '—'}</td>
       <td>${r.flagged ? '<span class="chip flag">Unusual</span>' : ''}${r.stale ? ' <span class="chip stale">' + esc(PW.ageText(r.age)) + '</span>' : ''}</td></tr>`;
   }
@@ -31,9 +32,9 @@
       <tbody>${g.rows.map(r => row(r, byId.get(r.id))).join('')}</tbody></table></div>
       <details class="inwords"><summary>In words</summary><ul class="plain">${g.rows.map(r => { const s = byId.get(r.id); return s.headline ? `<li style="--c:${PW.palette(s).accent}">${esc(s.headline.text)}</li>` : ''; }).join('')}</ul></details></div>`).join('')
       : '<p class="empty">No observations yet. Run a refresh from the operations room.</p>';
-    const item = r => { const f = PW.palette(byId.get(r.id)); return `<li style="--c:${f.accent}">${esc(short(byId.get(r.id)))} · ${esc(month(r.last.date))}${Number.isFinite(r.pct) ? ' · ' + esc(signed(r.pct)) + '%' : ''}</li>`; };
+    const item = r => { const f = PW.palette(byId.get(r.id)); return `<li style="--c:${f.accent}">${go(byId.get(r.id))} · ${esc(month(r.last.date))}${Number.isFinite(r.pct) ? ' · ' + esc(signed(r.pct)) + '%' : ''}</li>`; };
     $('briefFlagged').innerHTML = b.flagged.length ? b.flagged.map(item).join('') : '<li class="empty">None this month.</li>';
-    $('briefStale').innerHTML = b.stale.length ? b.stale.map(r => `<li>${esc(short(byId.get(r.id)))} · ${esc(PW.ageText(r.age))}</li>`).join('') : '<li class="empty">None.</li>';
+    $('briefStale').innerHTML = b.stale.length ? b.stale.map(r => `<li>${go(byId.get(r.id))} · ${esc(PW.ageText(r.age))}</li>`).join('') : '<li class="empty">None.</li>';
   }
 
   function renderCitations(series) {

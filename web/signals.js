@@ -6,11 +6,8 @@
   const fmt = (v, d = 2) => Number.isFinite(v) ? v.toLocaleString(undefined, {maximumFractionDigits: d, minimumFractionDigits: d}) : '—';
   const signed = (v, d = 2) => !Number.isFinite(v) ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v), d);
   const month = iso => iso ? new Date(iso + 'T00:00:00Z').toLocaleDateString(undefined, {month: 'short', year: 'numeric', timeZone: 'UTC'}) : '—';
-  const short = s => String(s.name || s.id).replace(/^U\.S\. PPI: |^World Bank: /, '');
-  const TABS = [...PW.MARKETS, ['all', 'All']];
-  const TAB_PALETTE = {'fertilizers-other': PW.palette({name: 'Phosphates'}), licensed: PW.palette({name: 'Phosphates'}), all: PW.palette({name: 'Phosphates'})};
-  let tab = 'fertilizers-other';
-  let state = null, selected = null, lastEvent = 0, polling = false, online = false, saving = false, asking = false, askedFor = null;
+  const short = s => String(s.name || s.id).replace(/^(U\.S\. PPI|World Bank|Eurostat|Comex Stat|INDEC): /, '');
+  let state = null, selected = new URLSearchParams(location.search).get('s'), lastEvent = 0, polling = false, online = false, saving = false, asking = false, askedFor = null;
 
   async function api(path, body) {
     const res = await fetch(path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'});
@@ -22,32 +19,23 @@
   const current = () => state && state.series.find(s => s.id === selected);
   const ruleFor = id => state.rules.find(r => r.series_id === id);
 
-  const inTab = () => {
-    if (!state) return [];
-    if (tab !== 'all') return state.series.filter(s => s.market === tab);
-    const order = PW.MARKETS.map(m => m[0]), rank = s => { const i = order.indexOf(s.market); return i < 0 ? order.length : i; };
-    return state.series.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
-  };
-
   function setAccent(el, f) {
     el.style.setProperty('--accent', f.accent);
     el.style.setProperty('--accent-deep', f.deep);
   }
-  const applyField = s => setAccent($('ruleSection'), PW.palette(s));
-
-  function renderTabs() {
-    $('tabs').innerHTML = TABS.map(([key, label]) => {
-      const on = key === tab, n = key === 'all' ? state.series.length : state.series.filter(s => s.market === key).length;
-      return `<button type="button" role="tab" id="tab-${key}" aria-selected="${on}" aria-controls="glance" tabindex="${on ? 0 : -1}" data-tab="${key}">${esc(label)} <small>${n}</small></button>`;
-    }).join('');
-    $('glance').setAttribute('aria-labelledby', 'tab-' + tab);
-    setAccent(document.documentElement, TAB_PALETTE[tab] || PW.palette({market: tab}));
+  const applyField = s => setAccent(document.documentElement, PW.palette(s));
+  function select(id) {
+    if (id === selected) return;
+    selected = id; $('ruleMsg').textContent = ''; $('level').value = '';
+    const u = new URL(location.href); u.searchParams.set('s', id); history.replaceState(null, '', u);
+    render(); if ($('ruleSection').getBoundingClientRect().top < 0) window.scrollTo({top: 0});
   }
+  const picker = PWPicker.mount($('picker'), {onSelect: select, badge: s => state && ruleFor(s.id) ? ' <i class="level">level set</i>' : ''});
 
   function renderGlance() {
     if (!state.series.length) { $('glance').innerHTML = '<p class="empty">No configured series yet. Run a refresh from the operations room.</p>'; return; }
-    const list = inTab();
-    if (!list.length) { $('glance').innerHTML = '<p class="empty">No series in this market yet.</p>'; return; }
+    const list = state.series.filter(s => ruleFor(s.id));
+    if (!list.length) { $('glance').innerHTML = '<p class="empty">No levels saved yet. Choose a series, type a level and save it; it will be listed here.</p>'; return; }
     const rows = list.map(s => {
       const sig = PW.signal(s, ruleFor(s.id)), f = PW.palette(s);
       const last = state.alerts.find(a => a.series_id === s.id);
@@ -69,10 +57,10 @@
     const disabled = !s || !online || saving;
     for (const el of $('ruleForm').elements) el.disabled = disabled;
     $('delRule').hidden = !s || !ruleFor(s.id);
-    if (!s) { $('ruleFacts').innerHTML = '<p class="empty">Select a series in the table above.</p>'; return; }
+    if (!s) { $('ruleFacts').innerHTML = '<p class="empty">Choose a series first.</p>'; return; }
     applyField(s);
     const sig = PW.signal(s, ruleFor(s.id));
-    $('ruleCap').textContent = PW.palette(s).label + ' · ' + s.id;
+    $('ruleCap').textContent = PW.source(s.id).short;
     $('ruleTitle').textContent = short(s);
     $('unit').textContent = '(' + s.unit + ')';
     $('ruleFacts').innerHTML = `<dl>
@@ -99,8 +87,8 @@
 
   function render() {
     if (!state) return;
-    if (!selected || !current() || (tab !== 'all' && current().market !== tab)) { const first = inTab()[0] || state.series[0]; selected = first && first.id; }
-    renderTabs(); renderGlance(); renderRule(); renderAlerts(); renderAsk();
+    if (!current()) { const g = PW.pickerGroups(state.series)[0]; selected = g ? g.series[0].id : null; }
+    picker.update(state.series, selected); renderGlance(); renderRule(); renderAlerts(); renderAsk();
     $('wbFooter').hidden = !state.series.some(x => String(x.id).startsWith('WB.'));
     $('licFooter').hidden = !state.series.some(x => x.market === 'licensed');
   }
@@ -124,25 +112,7 @@
 
   $('glance').addEventListener('click', e => {
     const row = e.target.closest('tr[data-id]');
-    if (!row || row.dataset.id === selected) return;
-    selected = row.dataset.id; $('ruleMsg').textContent = ''; $('level').value = '';
-    render();
-  });
-
-  function selectTab(key, focus) {
-    if (!TABS.some(t => t[0] === key) || !state) return;
-    const before = selected;
-    tab = key; render();
-    if (selected !== before) { $('ruleMsg').textContent = ''; $('level').value = ''; }
-    if (focus) $('tab-' + key).focus();
-  }
-  $('tabs').addEventListener('click', e => { const b = e.target.closest('[role="tab"]'); if (b) selectTab(b.dataset.tab, false); });
-  $('tabs').addEventListener('keydown', e => {
-    const i = TABS.findIndex(t => t[0] === tab);
-    const to = {ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1}[e.key];
-    if (to === undefined) return;
-    e.preventDefault();
-    selectTab(TABS[(to + TABS.length) % TABS.length][0], true);
+    if (row) select(row.dataset.id);
   });
 
   $('ruleForm').addEventListener('submit', async e => {

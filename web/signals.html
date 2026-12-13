@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2A211A">
-<title>PriceWatch · Signals</title>
+<title>PriceWatch · Alerts</title>
 <script src="ground.js"></script>
 <link rel="stylesheet" href="desk.css">
 <link rel="stylesheet" href="signals.css">
 <script defer src="core.js"></script>
+<script defer src="picker.js"></script>
 <script defer src="signals.js"></script>
 </head>
 <body>
@@ -16,33 +17,22 @@
   <div class="wrap">
     <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
     <nav aria-label="Workspace">
-      <a href="/">Market desk</a>
-      <a href="/commodity">Commodities</a>
-      <a href="/catalog">Catalog</a>
-      <a href="/signals" aria-current="page">Signals</a>
-      <a href="/ops">Operations</a>
+      <a href="/">Prices</a>
+      <a href="/commodity">Compare</a>
+      <a href="/signals" aria-current="page">Alerts</a>
+      <a href="/catalog">All series</a>
       <a href="/guide">Brief and guide</a>
       <a href="/methodology">Methodology</a>
+      <a href="/ops">Operations</a>
     </nav>
     <button id="ground" class="ground" type="button" aria-pressed="false">Dark ground</button>
   </div>
 </header>
 
-<main class="wrap">
-  <div class="intro">
-    <div>
-      <p class="cap">Local thresholds · evidence-only answers</p>
-      <h1>Signals</h1>
-      <p>Set a level for each series you watch. PriceWatch records an alert once when the latest official observation reaches your level (at or above, or at or below, as you choose), and again only after it has dropped below and crossed back. Everything stays on this computer.</p>
-    </div>
-    <p class="notice" id="notice" role="status">Connecting to the local coordinator…</p>
-  </div>
-
-  <section aria-labelledby="glanceTitle">
-    <div class="tabs" id="tabs" role="tablist" aria-label="Markets"></div>
-    <div class="head"><h2 id="glanceTitle">Thresholds at a glance</h2><p class="cap">Each series in its own unit, never converted</p></div>
-    <div class="matrix" id="glance" role="tabpanel"></div>
-  </section>
+<main class="wrap work">
+  <aside class="picker" id="picker" aria-label="Choose a series"></aside>
+  <div class="content">
+  <div class="strap"><h1>Alerts: set a level, get told once when it is reached</h1><p class="status" id="notice" role="status">Connecting to the local coordinator…</p></div>
 
   <section class="signals" id="ruleSection">
     <div>
@@ -82,11 +72,18 @@
     </div>
   </section>
 
+  <section aria-labelledby="glanceTitle">
+    <div class="head"><h2 id="glanceTitle">Your levels</h2><p class="cap">Each in its own unit, never converted</p></div>
+    <div class="matrix" id="glance"></div>
+    <p class="hint">An alert is recorded once, when the latest official observation reaches your level, and again only after it has moved back and crossed once more. Everything stays on this computer.</p>
+  </section>
+
   <footer>
     <p>Alerts compare the latest official observation with your level; they are not trading signals and carry no cause. Sources: <a href="/guide">cited in full in the guide</a>. Local workstation only.</p>
     <p id="wbFooter" hidden>World Bank Commodity Price Data (the Pink Sheet). The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, <a href="https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets" rel="noreferrer" target="_blank">Legal</a>. Local, single-user, non-commercial use only.</p>
     <p id="licFooter" class="licensed-note" hidden>Licensed data: for your own use, do not share. Imported privately from files you hold; PriceWatch never fetches or sends them anywhere.</p>
   </footer>
+  </div>
 </main>
 </body>
 </html>

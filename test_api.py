@@ -12,10 +12,11 @@ class APITest(unittest.TestCase):
   self.assertEqual(e.exception.code,403)
  def test_crew(self): self.assertIn(b'The build yard',urlopen(self.url+'/crew').read())
  def test_desk_is_home_with_ops_and_signals_pages(self):
-  self.assertIn(b'Market desk',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read()); self.assertIn(b'How to read a reference index',urlopen(self.url+'/guide').read())
+  self.assertIn(b'Did the market move',urlopen(self.url+'/').read()); self.assertIn(b'Operations room',urlopen(self.url+'/ops').read()); self.assertIn(b'Alert inbox',urlopen(self.url+'/signals').read()); self.assertIn(b'How to read a reference index',urlopen(self.url+'/guide').read())
   for page in ('/','/ops','/signals','/guide','/catalog','/commodity','/methodology'): self.assertIn(b'<script src="ground.js"></script>',urlopen(self.url+page).read()); self.assertIn(b'href="/catalog"',urlopen(self.url+page).read())
-  self.assertIn(b'Series catalog',urlopen(self.url+'/catalog').read()); self.assertIn(b'commodity.js',urlopen(self.url+'/commodity?c=dap').read())
+  self.assertIn(b'All series</h1>',urlopen(self.url+'/catalog').read()); self.assertIn(b'commodity.js',urlopen(self.url+'/commodity?c=dap').read())
   self.assertIn(b'methodology.js',urlopen(self.url+'/methodology').read()); r=urlopen(self.url+'/methodology.txt'); self.assertTrue(r.headers['Content-Type'].startswith('text/plain')); self.assertIn(b'Method v1.3',r.read())
+  for script in ('chart.js','picker.js'): self.assertIn(b'use strict',urlopen(self.url+'/'+script).read())
   self.assertIn(b'pw.ground',urlopen(self.url+'/ground.js').read())
   with self.assertRaises(HTTPError) as gone: urlopen(self.url+'/workstation')
   self.assertEqual(gone.exception.code,404)

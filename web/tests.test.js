@@ -26,3 +26,16 @@ test('catalog rows carry descriptors, missing ones stay null, and search matches
 test('at-or-below rule is reached when the latest value is at or under the level',()=>{const s={points:[{date:'2026-10-01',value:80}]};assert.equal(core.signal(s,{level:90,direction:'below'}).hit,true);assert.equal(core.signal(s,{level:70,direction:'below'}).hit,false);assert.equal(core.signal(s,{level:70}).hit,true);});
 test('quarterly and yearly values average one series and keep only complete periods',()=>{const p=[];for(let i=0;i<13;i++){const n=2025*12+i;p.push({date:Math.floor(n/12)+'-'+String(n%12+1).padStart(2,'0')+'-01',value:i+1});}assert.deepEqual(core.resample(p,'q').map(x=>x.value),[2,5,8,11]);assert.deepEqual(core.resample(p,'y'),[{date:'2025-01-01',value:6.5}]);assert.equal(core.resample(p,'m').length,13);});
 test('CSV quotes commas and neutralises spreadsheet formulas',()=>{assert.equal(core.csv([['a','b'],['=x','1,2'],[3,null]]),'a,b\r\n"\'=x","1,2"\r\n3,\r\n');});
+test('niceTicks gives round values inside the range',()=>{assert.deepEqual(core.niceTicks(74,1240,5),[250,500,750,1000]);assert.deepEqual(core.niceTicks(0.31,0.52,5),[0.35,0.4,0.45,0.5]);assert.deepEqual(core.niceTicks(5,5),[5]);});
+test('monthTicks dates the axis between its ends, in whole years on long spans',()=>{const n=(y,m)=>y*12+m-1;
+  assert.deepEqual(core.monthTicks(n(2026,1),n(2026,12),12).length,12);
+  const long=core.monthTicks(n(1960,1),n(2026,11),8);assert.ok(long.length>2&&long.length<=8&&long.every(t=>t.year&&t.n%12===0));
+  for(const span of [3,12,36,60,120,803])for(const max of [2,4,8]){const t=core.monthTicks(n(2026,11)-span+1,n(2026,11),max);assert.ok(t.length>=1&&t.length<=max,`${span}/${max}: ${t.length}`);}});
+test('pickerGroups puts fertilizers first, groups one commodity and keeps every series once',()=>{const s=(id,c,m,sec)=>({id,name:id,market:m,section:sec,descriptors:{commodity:c,commodity_label:c&&c.toUpperCase()}});
+  const all=[s('WB.gold','gold','metals','Metals'),s('AR.dap','dap','fertilizers-other','INDEC'),s('WB.dap','dap','fertilizers-other','Fertilizers'),s('WB.lead','lead','metals','Metals')],g=core.pickerGroups(all);
+  assert.deepEqual(g.map(x=>[x.label,x.series.map(y=>y.id)]),[['DAP',['WB.dap','AR.dap']],['Metals',['WB.gold','WB.lead']]]);assert.deepEqual(core.pickerGroups([]),[]);});
+test('variant tells series of one commodity apart by terms and place',()=>{const v=(name,d,c)=>core.variant({id:'ES.x',name,descriptors:d},c).label;
+  assert.equal(v('INDEC: DAP fob Morocco, imports into Argentina',{incoterm:'FOB',location:'Morocco'},'dap'),'FOB Morocco, to Argentina');
+  assert.equal(v('Eurostat: DAP, EU imports from Morocco',{incoterm:'CIF',location:'EU border'},'dap'),'CIF EU border, from Morocco');
+  assert.equal(v('World Bank: Coffee, Arabica',{location:null},'coffee'),'Coffee, Arabica');});
+test('12-month range counts calendar months, not the last 12 values of a broken series',()=>{const s=core.summary({points:[{date:'2020-01-01',value:999},{date:'2026-10-01',value:5},{date:'2026-11-01',value:7}]});assert.equal(s.high12,7);assert.equal(s.months12,2);});

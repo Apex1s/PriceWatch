@@ -10,6 +10,9 @@
   const NOTES = {
     'U.S. Bureau of Labor Statistics, Producer Price Index': 'Public domain; attribution requested. BLS.gov cannot vouch for data or analyses derived after retrieval: forecasts and flags here are PriceWatch outputs. Monthly, not seasonally adjusted, base 1982 = 100.',
     'World Bank Commodity Price Data (the Pink Sheet)': 'Local, single-user, non-commercial use; written consent from the World Bank is needed before any team, commercial or redistribution use.',
+    'Eurostat, Comext (EU trade statistics)': 'EU imports, in euros per tonne. Trade unit values calculated by PriceWatch, not prices published by Eurostat.',
+    'Comex Stat, Brazil (foreign trade statistics)': 'Brazilian imports, in US dollars per tonne. Unit values and freight per tonne calculated by PriceWatch, not prices published by the ministry.',
+    'INDEC, Argentina (foreign trade statistics)': 'Argentine imports from Morocco, in US dollars per tonne. Unit values and freight per tonne calculated by PriceWatch, not prices published by INDEC.',
     'Licensed file (private)': 'Imported from a file you hold under your own licence. Never fetched, never sent anywhere, never committed. For your own use: do not share.'
   };
 

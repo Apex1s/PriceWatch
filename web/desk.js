@@ -59,12 +59,10 @@
     const refreshed = state.asof ? new Date(state.asof).toLocaleString() : 'never';
     const wb = state.series.find(s => isWB(s) && String(s.source_url || '').includes('/doc/'));
     const url = wb ? String(wb.source_url) : '', release = url ? url.slice(url.indexOf('/doc/') + 5, url.indexOf('/doc/') + 17) : '';
-    const sources = ['U.S. BLS · Producer Price Index'];
-    if (state.series.some(isWB)) sources.push('World Bank · Pink Sheet' + (release ? ` (release ${esc(release)}…)` : ''));
-    if (state.series.some(s => s.market === 'licensed')) sources.push('your licensed files (private)');
+    const sources = PW.SOURCES.filter(x => state.series.some(s => String(s.id).startsWith(x.prefix))).map(x => esc(x.short) + (x.prefix === 'WB.' && release ? ` (release ${esc(release)}…)` : ''));
     const item = (cap, val) => `<span><span class="cap">${cap}</span><b>${val}</b></span>`;
     $('evidence').innerHTML = [
-      item('Source', sources.join(' and ')),
+      item(sources.length === 1 ? 'Source' : 'Sources', sources.join(', ') || 'none yet'),
       item('Method', '<a href="/methodology">v1.3 · flags at 3× typical % move (60 months)</a>'),
       item('Oldest latest observation', esc(age)),
       item('Last refresh', esc(refreshed) + (state.running ? ' · running…' : '')),
@@ -201,7 +199,7 @@
     const sum = s.summary || PW.summary(s), fc = s.forecast, link = PW.link(s.source_url);
     $('chart').innerHTML = chart(s);
     const flags = (s.flags || []).slice(-5).reverse().map(x => `<li>${esc(month(x.date))}: ${esc(signed(x.change, 1))} (${esc(signed(x.pct, 1))}%, ${fmt(x.ratio, 1)}× typical ${fmt(x.typical, 1)}%)</li>`).join('');
-    const what = isWB(s) ? 'A monthly reference price as the World Bank publishes it, not a quote you can pay today.' : s.market === 'licensed' ? 'A publisher assessment from your licensed files, not a quote you can pay today.' : 'An index level, not a cash price.';
+    const what = PW.source(s.id).what;
     const outs = (s.outlooks || []).filter(o => Array.isArray(o.points) && o.points.length);
     const outRows = outs.map(o => `<dt>${esc(o.name)}</dt><dd>${esc(month(o.points[0].date))}: ${fmt(o.points[0].value)} → ${esc(month(o.points.at(-1).date))}: ${fmt(o.points.at(-1).value)} ${esc(s.unit)}<br><small>${esc(o.source)}</small></dd>`).join('');
     $('facts').innerHTML = `${s.headline ? `<p class="headline">${esc(s.headline.text)}</p>` : ''}

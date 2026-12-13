@@ -63,7 +63,7 @@ You can watch each refresh travel from the Khouribga mine to the port of Jorf La
 
 ## Before you reuse the data
 
-The World Bank series are for non-commercial use, and each source has its own terms, shown in the app beside its series. PriceWatch gives context for a negotiation. It is not a price you can trade on, and not investment advice.
+The World Bank series are for non-commercial use, and each source has its own terms: see [sources.md](sources.md). PriceWatch gives context for a negotiation. It is not a price you can trade on, and not investment advice.
 
 More detail: [how the numbers are made](specs/methodology.txt) · [why each source was chosen](specs/)
 

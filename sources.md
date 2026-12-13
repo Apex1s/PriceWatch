@@ -11,6 +11,16 @@ Source: **U.S. Bureau of Labor Statistics (BLS), Producer Price Index by Commodi
 
 Nitrogenates and phosphates are subgroups of fertilizer materials, not independent markets to average together.
 
+# Trade statistics: Eurostat, Comex Stat, INDEC (specs G8 to G11)
+
+PriceWatch divides value (or freight) by net weight and leaves out months under 5,000 t. The results are PriceWatch calculations, not prices published by these agencies.
+
+| Source | Series | Terms |
+|---|---|---|
+| [Eurostat Comext](https://ec.europa.eu/eurostat/comext/newxtweb/), dataset DS-045409 | `ES.*`: EU imports from Morocco, and ammonia | Eurostat copyright notice (CC BY 4.0), source and changes stated |
+| [Comex Stat](https://comexstat.mdic.gov.br/en/geral), Brazil (MDIC/SECEX) | `BR.*`: sulphur, ammonia, MAP and TSP fob Morocco, freight from Morocco | Reproduction free with the source cited |
+| [INDEC](https://comex.indec.gob.ar/), Argentina | `AR.*`: DAP and MAP fob Morocco, freight from Morocco | Creative Commons, source cited; the exact variant was not confirmed |
+
 # Licensed files (spec G6)
 
 Owner decision 2026-12-08: price-reporting-agency and consultancy assessments stay **excluded from the repository and from anything shared**. They are admitted only through a private, local import of files the owner holds and is licensed to use. The files stay in the owner's folder, the mapping is in `data/licensed.local.json` and the values are in `data/licensed.sqlite`, both ignored by git. PriceWatch never fetches these files, and tests use synthetic workbooks only. Every page that shows them says: *Licensed data: for your own use, do not share.*

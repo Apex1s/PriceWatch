@@ -3,9 +3,11 @@
 **Brazil paid $347 a tonne for imported sulphur in November 2025. A year later it paid $1,024.**
 If your supplier says "the market moved", PriceWatch shows you whether it did, by how much, and how unusual that is.
 
+**[Open the live site](https://apex1s.github.io/PriceWatch/)**, updated every day. Or run it on your own computer, below.
+
 ![Sulphur imports into Brazil: price history, unusual months in red, next-month range in green](docs/img/sulphur.png)
 
-It is a fertilizer price desk that runs on your own computer and reads only free, official data. No subscription, no account, no API key.
+It is a fertilizer price desk that reads only free, official data. No subscription, no account, no API key.
 
 ## What Morocco's fertilizer sells for, without a paid assessment
 

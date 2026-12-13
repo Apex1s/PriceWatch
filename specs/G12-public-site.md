@@ -1,4 +1,4 @@
-# G12 Public site, updated daily (plan approved 2026-12-13; launch still needs the owner's go-ahead)
+# G12 Public site, updated daily (approved and launched by the owner, 2026-12-13)
 
 Owner request, 2026-12-13: put the platform online on a free host, updating itself every day without intervention.
 

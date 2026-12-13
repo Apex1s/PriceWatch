@@ -163,10 +163,10 @@ Coverage of the 14 switched-off licensed series:
 - **Usable desk** on `feat/usable-desk` (from the branch above; owner request, 2026-12-13; `specs/design.md`, "Choose, see, act"): series list beside the chart on Prices and Alerts, a fixed choice bar on Compare, dated axes and a pointer readout on every chart (`web/chart.js`, `web/picker.js`). The 12-month range now counts calendar months. README screenshots retaken. Checked on the scratch server at phone, narrow and desktop widths, light and dark. Tests: 82 Python, 30 JS.
 - `chore/remove-assistant-files` and `feat/usable-desk` merged into `main` and pushed.
 
-- **Public site** on `feat/public-site` (spec G12, approved 2026-12-13 with all 89 series): `publish.py` builds a static copy of the pages with daily data files; `web/site.js` answers the pages from those files and keeps alert levels in the visitor's browser; `.github/workflows/site.yml` updates it every day. Checked locally under `/PriceWatch/`. Not live yet.
+- **Public site** on `feat/public-site` (spec G12, approved 2026-12-13 with all 89 series): `publish.py` builds a static copy of the pages with daily data files; `web/site.js` answers the pages from those files and keeps alert levels in the visitor's browser; `.github/workflows/site.yml` updates it every day. Checked locally under `/PriceWatch/`; the rehearsal on GitHub collected all five sources. Owner approved the launch 2026-12-13: https://apex1s.github.io/PriceWatch/
 
 ### Next
-0. Rehearse the workflow on GitHub, then the owner's go-ahead: merge, switch on GitHub Pages, push. Then update the knowledge graph.
+0. Check the first scheduled run of the public site, then update the knowledge graph.
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.
 

@@ -157,6 +157,7 @@ Coverage of the 14 switched-off licensed series:
 
 - **README** on `docs/readme` (owner request, 2026-12-13), with three screenshots in `docs/img/`. They show only Comex Stat and INDEC data, because World Bank values must not be redistributed. The run steps were tested from a clean clone.
 - **Source labels** on `fix/desk-source-labels` (owner, 2026-12-13): the desk called the Eurostat, Comex Stat and INDEC values an index level, and the guide credited them to BLS. Each source is now defined once in `web/core.js` (`SOURCES`) and used by the desk and the guide; footers and `sources.md` corrected. Tests: 82 Python, 25 JS.
+- `docs/readme` and `fix/desk-source-labels` merged into `main` (`839e27d`) and pushed.
 
 ### Next
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).

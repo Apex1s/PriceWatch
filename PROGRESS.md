@@ -164,7 +164,7 @@ Coverage of the 14 switched-off licensed series:
 - `chore/remove-assistant-files` and `feat/usable-desk` merged into `main` and pushed.
 
 ### Next
-0. Restart the app on port 8765 (the 12-month range fix is in `app.py`) and update the knowledge graph.
+0. Owner: approve or change `specs/G12-public-site.md` (free public site, 19 series, daily update). Then update the knowledge graph.
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.
 

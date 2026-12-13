@@ -70,9 +70,9 @@ const PW = (() => {
     for(const q of p){const [y,m]=q.date.split('-').map(Number),k=Math.floor((y*12+m-1)/step);(g.get(k)||g.set(k,[]).get(k)).push(q.value);}
     return [...g].filter(([,v])=>v.length===step).sort((a,b)=>a[0]-b[0]).map(([k,v])=>{const n=k*step;return {date:`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}-01`,value:v.reduce((a,b)=>a+b,0)/step};});}
   function csv(rows){const risky=/^[=+\-@]/,cell=v=>{const t=v==null?'':String(v);return /[",\n\r]/.test(t)||risky.test(t)?'"'+(risky.test(t)?"'":'')+t.replace(/"/g,'""')+'"':t;};return rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
-  // Chart axes. niceTicks: round values (1, 2, 2.5 or 5 times a power of ten) inside lo..hi. monthTicks: evenly spaced months, whole years when the span is long.
+  // Chart axes. niceTicks: round values (1, 2, 2.5 or 5 times a power of ten) inside lo..hi. monthTicks: evenly spaced months, whole years when the span is long. A year label is short, so more of them fit (maxYears).
   function niceTicks(lo,hi,n=5){if(!(hi>lo))return [lo];const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(k=>k*p>=raw*0.999)*p,out=[];for(let i=Math.ceil(lo/s-1e-9);i*s<=hi+s*1e-9;i++)out.push(+(i*s).toPrecision(12));return out;}
-  function monthTicks(start,end,max=8){const step=[1,2,3,6,12,24,60,120,240,480].find(k=>Math.floor(end/k)-Math.ceil(start/k)+1<=max)||480,out=[];for(let n=Math.ceil(start/step)*step;n<=end;n+=step)out.push({n,year:step>=12});return out;}
+  function monthTicks(start,end,max=8,maxYears=max){const step=[1,2,3,6,12,24,60,120,240,480].find(k=>Math.floor(end/k)-Math.ceil(start/k)+1<=(k>=12?maxYears:max))||480,out=[];for(let n=Math.ceil(start/step)*step;n<=end;n+=step)out.push({n,year:step>=12});return out;}
   // Picker: one group per commodity that has several series, then the single series by section; fertilizers first, published prices before trade statistics.
   const FIRST=['dap','map','tsp','phosphate-rock','phosphoric-acid','ammonia','urea','sulphur','potassium-chloride','ocean-freight'];
   function pickerGroups(series){const out=new Map(),many=new Map(commodities(series).map(c=>[c.key,c.series.length])),mk=MARKETS.map(m=>m[0]);

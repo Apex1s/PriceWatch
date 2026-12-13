@@ -30,7 +30,8 @@ test('niceTicks gives round values inside the range',()=>{assert.deepEqual(core.
 test('monthTicks dates the axis between its ends, in whole years on long spans',()=>{const n=(y,m)=>y*12+m-1;
   assert.deepEqual(core.monthTicks(n(2026,1),n(2026,12),12).length,12);
   const long=core.monthTicks(n(1960,1),n(2026,11),8);assert.ok(long.length>2&&long.length<=8&&long.every(t=>t.year&&t.n%12===0));
-  for(const span of [3,12,36,60,120,803])for(const max of [2,4,8]){const t=core.monthTicks(n(2026,11)-span+1,n(2026,11),max);assert.ok(t.length>=1&&t.length<=max,`${span}/${max}: ${t.length}`);}});
+  for(const span of [3,12,36,60,120,803])for(const max of [2,4,8]){const t=core.monthTicks(n(2026,11)-span+1,n(2026,11),max);assert.ok(t.length>=1&&t.length<=max,`${span}/${max}: ${t.length}`);}
+  assert.deepEqual(core.monthTicks(n(2021,12),n(2026,12),3,5).map(t=>t.n/12),[2022,2023,2024,2025,2026]);});
 test('pickerGroups puts fertilizers first, groups one commodity and keeps every series once',()=>{const s=(id,c,m,sec)=>({id,name:id,market:m,section:sec,descriptors:{commodity:c,commodity_label:c&&c.toUpperCase()}});
   const all=[s('WB.gold','gold','metals','Metals'),s('AR.dap','dap','fertilizers-other','INDEC'),s('WB.dap','dap','fertilizers-other','Fertilizers'),s('WB.lead','lead','metals','Metals')],g=core.pickerGroups(all);
   assert.deepEqual(g.map(x=>[x.label,x.series.map(y=>y.id)]),[['DAP',['WB.dap','AR.dap']],['Metals',['WB.gold','WB.lead']]]);assert.deepEqual(core.pickerGroups([]),[]);});

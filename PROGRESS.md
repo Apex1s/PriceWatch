@@ -153,8 +153,10 @@ Coverage of the 14 switched-off licensed series:
 
 - **G11 built** on `feat/indec-connector` (from `docs/g11-dap-fob-morocco`; owner approved 2026-12-13). `indec.py` adds DAP and MAP FOB Morocco and Morocco → Argentina freight ($/t, 2019 to Sep/Oct 2026; DAP sparse, 44 months). Yearly files are cached and downloaded again only when changed. Charts now leave missing months open on the desk and show lone months as dots. Checked on the scratch server: 89 series, two refreshes. The app on port 8765 was not restarted. Tests: 82 Python, 24 JS.
 
+- `feat/indec-connector` merged into `main` (`83f510f`) and pushed.
+
 ### Next
-1. Owner: merge and push G11; decide whether to ask India's Department of Commerce for permission (TradeStat).
+1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.
 
 ### Blocked

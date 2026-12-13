@@ -1,0 +1,67 @@
+name: Public site
+# Spec G12. Every day: collect the open sources, run the checks, publish. On feat/public-site it only rehearses.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main, feat/public-site]
+concurrency:
+  group: public-site
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # commits the day's values to the data branch
+      actions: write    # keeps the daily schedule switched on
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Check the code
+        run: |
+          python -m unittest discover
+          node --test web/tests.test.js
+      - name: Get the last good values
+        run: |
+          if git ls-remote --exit-code --heads origin data > /dev/null; then
+            git fetch --depth=1 origin data && git worktree add _held FETCH_HEAD
+          fi
+      - name: Collect and build
+        run: python publish.py --out _site --held _held
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+      - name: Keep the day's values
+        if: github.ref == 'refs/heads/main'
+        run: |
+          rm -rf "$RUNNER_TEMP/data" && mkdir "$RUNNER_TEMP/data" && cp _held/*.json "$RUNNER_TEMP/data/"
+          cd "$RUNNER_TEMP/data" && git init -q -b data
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch -q --depth=1 origin data; then git reset -q --soft FETCH_HEAD; fi
+          git add -A && git commit -q -m "Values collected $(date -u +%F)" && git push -q origin data
+      - name: Keep the schedule on
+        if: github.ref == 'refs/heads/main'
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

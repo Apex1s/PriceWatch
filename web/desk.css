@@ -211,3 +211,7 @@ table.rows tr[aria-current] { background: var(--tint); }
   .pick-bar select { display: none; }
   .legend .how { margin-left: 0; }
 }
+
+/* Public edition: a source that could not be refreshed, or a site that stopped updating */
+.late { margin: var(--s3) auto 0; padding: var(--s2) var(--s4); border-left: var(--s1) solid var(--flag); font-size: 14px; }
+[hidden] { display: none !important; }

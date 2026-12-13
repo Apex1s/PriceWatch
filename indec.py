@@ -23,8 +23,8 @@ ZIP_MAX, CSV_MAX = 25_000_000, 80_000_000
 CACHE = Path(__file__).resolve().parent / 'data' / 'indec-cache.local.json'
 MIN_TONNES = 5000
 MOROCCO = '127'  # INDEC country code; the files carry codes only (checked against UN Comtrade, spec G11)
-LICENSE = ('Source: INDEC (Argentina), foreign trade database, published under a Creative Commons licence; reproduction is '
-           'allowed with the source cited. Modified: PriceWatch divides the FOB value, or the freight, by the net weight and '
+LICENSE = ('Source: INDEC (Argentina), foreign trade database, published under CC BY-SA 4.0.'
+           ' Modified: PriceWatch divides the FOB value, or the freight, by the net weight and '
            'leaves out months under 5,000 t. Local, single-user use only; not redistributed.')
 SECTION = 'Argentina imports (INDEC)'
 FOB_WHAT = ('monthly trade unit value: FOB value in US dollars divided by net tonnes, all shipments that month, '

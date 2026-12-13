@@ -9,7 +9,7 @@
 
   async function data() {   // the pages ask every 3 seconds; the file is read again at most every 15 minutes
     if (state && Date.now() - read < MAX_AGE) return state;
-    pending = pending || real('data/state.json', {cache: 'no-cache'}).then(async r => { if (!r.ok) throw Error('HTTP ' + r.status); state = await r.json(); read = Date.now(); note(state); return state; }).finally(() => { pending = null; });
+    pending = pending || again('data/state.json').then(async r => { if (!r.ok) throw Error('HTTP ' + r.status); state = await r.json(); read = Date.now(); note(state); return state; }).finally(() => { pending = null; });
     try { return await pending; } catch (e) { if (state) { read = Date.now(); return state; } throw e; }
   }
 
@@ -34,11 +34,23 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', put); else put();
   }
 
+  // The host can refuse a file for a moment while a new version goes out. Without one of its scripts a page stays empty, so load it again, twice at most.
+  const TRIES = 'pw.reloads', tries = () => { try { return Number(sessionStorage.getItem(TRIES)) || 0; } catch { return 9; } };
+  let broken = false;
+  window.addEventListener('error', e => {
+    if (broken || !e.target || !/^(SCRIPT|LINK)$/.test(e.target.tagName || '')) return;
+    broken = true; const n = tries();
+    if (n < 2) { try { sessionStorage.setItem(TRIES, n + 1); } catch { return; } setTimeout(() => location.reload(), 1500 * (n + 1)); return; }
+    document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('notice'); if (el) el.textContent = 'Part of the page could not be loaded. Please reload it in a minute.'; });
+  }, true);
+  window.addEventListener('load', () => { if (!broken) try { sessionStorage.removeItem(TRIES); } catch {} });
+  const again = async url => { const r = await real(url, {cache: 'no-cache'}); if (r.status < 500) return r; await new Promise(ok => setTimeout(ok, 1500)); return real(url, {cache: 'no-cache'}); };
+
   window.fetch = async (input, init) => {
     const url = String(input); if (!url.startsWith('/')) return real(input, init);
     const [path, query] = url.split('?'), body = init && init.body ? JSON.parse(init.body) : null;
     if (path === '/api/state') { const s = await data(); return answer({...s, ...check(load(), s.series)}); }
-    if (path === '/api/series') { const s = await data(); return real('data/series/' + encodeURIComponent(new URLSearchParams(query).get('id')) + '.json?v=' + encodeURIComponent(s.asof)); }
+    if (path === '/api/series') { const s = await data(); return again('data/series/' + encodeURIComponent(new URLSearchParams(query).get('id')) + '.json?v=' + encodeURIComponent(s.asof)); }
     if (path === '/api/rules') {
       const s = await data(), v = load(), direction = body.direction === 'below' ? 'below' : 'above', old = v.rules.find(r => r.series_id === body.series_id);
       if (!s.series.some(x => x.id === body.series_id) || !(Number.isFinite(body.level) && body.level > 0)) return answer({error: 'Invalid request values'}, 400);

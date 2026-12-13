@@ -25,9 +25,19 @@ const PW = (() => {
   function brief(series,today=new Date()){const rows=(series||[]).filter(s=>s&&s.summary&&s.summary.last).map(s=>{const m=s.summary,last=m.last;return {id:s.id,name:s.name,unit:s.unit,market:s.market||'fertilizers-other',last,pct:m.pct,change:m.change,flagged:!!(m.lastFlag&&m.lastFlag.date===last.date),stale:stale(last.date,today),age:age(last.date,today)};});
     const groups=MARKETS.map(([key,label])=>({key,label,rows:rows.filter(r=>r.market===key)})).filter(g=>g.rows.length);
     return {groups,flagged:rows.filter(r=>r.flagged),stale:rows.filter(r=>r.stale),count:rows.length,missing:(series||[]).length-rows.length};}
+  // One entry per source, by series id prefix: short name, full name, and what its numbers are.
+  const TRADE='An average of what importers paid that month, from trade statistics, not a quote you can pay today.';
+  const SOURCES=[['WPU','U.S. BLS Producer Price Index','U.S. Bureau of Labor Statistics, Producer Price Index','An index level, not a cash price.'],
+    ['WB.','World Bank Pink Sheet','World Bank Commodity Price Data (the Pink Sheet)','A monthly reference price as the World Bank publishes it, not a quote you can pay today.'],
+    ['ES.','Eurostat Comext','Eurostat, Comext (EU trade statistics)',TRADE],
+    ['BR.','Brazil Comex Stat','Comex Stat, Brazil (foreign trade statistics)',TRADE],
+    ['AR.','Argentina INDEC','INDEC, Argentina (foreign trade statistics)',TRADE],
+    ['LIC.','your licensed files (private)','Licensed file (private)','A publisher assessment from your licensed files, not a quote you can pay today.']]
+    .map(([prefix,short,full,what])=>({prefix,short,full,what}));
+  function source(id){return SOURCES.find(x=>String(id||'').startsWith(x.prefix))||{prefix:'',short:'Source not recorded',full:'Source not recorded',what:'See the basis text for what this number is.'};}
   // Full citations: one entry per publisher and licence, listing the series it covers. Licensed files carry no web link.
   function citations(series){const out=new Map();for(const s of series||[]){const id=String(s&&s.id||''),lic=String(s.license||'Licence not stated'),wb=id.startsWith('WB.'),key=wb?'WB':lic;
-      const publisher=id.startsWith('LIC.')?'Licensed file (private)':wb?'World Bank Commodity Price Data (the Pink Sheet)':'U.S. Bureau of Labor Statistics, Producer Price Index';
+      const publisher=source(id).full;
       if(!out.has(key))out.set(key,{publisher,license:wb?lic.split(' Underlying sources:')[0]:lic,link:link(s.source_url),series:[],underlying:new Map()});
       const c=out.get(key);c.series.push(s.name||id);if(wb){for(const u of (lic.split(' Underlying sources: ')[1]||'').split(';').map(x=>x.trim())){const k=u.replace(/\.+$/,'').toLowerCase();if(k&&k!=='not stated'&&!c.underlying.has(k))c.underlying.set(k,u.replace(/\.{2,}$/,'.').replace(/(\b\w{4,})\.$/,'$1'));}}}
     return [...out.values()].map(c=>({...c,underlying:[...c.underlying.values()].sort()}));}
@@ -60,6 +70,6 @@ const PW = (() => {
     for(const q of p){const [y,m]=q.date.split('-').map(Number),k=Math.floor((y*12+m-1)/step);(g.get(k)||g.set(k,[]).get(k)).push(q.value);}
     return [...g].filter(([,v])=>v.length===step).sort((a,b)=>a[0]-b[0]).map(([k,v])=>{const n=k*step;return {date:`${Math.floor(n/12)}-${String(n%12+1).padStart(2,'0')}-01`,value:v.reduce((a,b)=>a+b,0)/step};});}
   function csv(rows){const risky=/^[=+\-@]/,cell=v=>{const t=v==null?'':String(v);return /[",\n\r]/.test(t)||risky.test(t)?'"'+(risky.test(t)?"'":'')+t.replace(/"/g,'""')+'"':t;};return rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';}
-  return {points,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,publisher,commodities,catalogRow,matches};
+  return {points,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,source,SOURCES,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

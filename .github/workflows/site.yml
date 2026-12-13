@@ -3,6 +3,7 @@ name: Public site
 on:
   schedule:
     - cron: "17 5 * * *"
+    - cron: "17 13 * * *"   # second chance, if the morning run could not publish
   workflow_dispatch:
   push:
     branches: [main, feat/public-site]
@@ -15,6 +16,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      asof: ${{ steps.site.outputs.asof }}
     permissions:
       contents: write   # commits the day's values to the data branch
       actions: write    # keeps the daily schedule switched on
@@ -33,7 +36,10 @@ jobs:
             git fetch --depth=1 origin data && git worktree add _held FETCH_HEAD
           fi
       - name: Collect and build
-        run: python publish.py --out _site --held _held
+        id: site
+        run: |
+          python publish.py --out _site --held _held
+          echo "asof=$(jq -r .asof _site/data/state.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
@@ -61,7 +67,31 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://apex1s.github.io/PriceWatch/
+    timeout-minutes: 45
+    env:
+      ASOF: ${{ needs.build.outputs.asof }}
+      # GitHub can report success while the old version is still served, so look at the site itself.
+      LOOK: |
+        for i in $(seq 1 "$TIMES"); do
+          live=$(curl -fsS "https://apex1s.github.io/PriceWatch/data/state.json?run=$GITHUB_RUN_ID-$i" | jq -r .asof || true)
+          if [ "$live" = "$ASOF" ]; then echo "Live: $live"; echo "live=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "Served: $live, expected: $ASOF"; sleep 30
+        done
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - id: look
+        run: bash -c "$LOOK"
+        env:
+          TIMES: 24
+      - id: again
+        if: steps.look.outputs.live != 'yes'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Confirm the new version is served
+        if: steps.look.outputs.live != 'yes'
+        run: bash -c "$LOOK"; grep -q live=yes "$GITHUB_OUTPUT"
+        env:
+          TIMES: 24

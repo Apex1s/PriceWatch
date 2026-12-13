@@ -155,6 +155,9 @@ Coverage of the 14 switched-off licensed series:
 
 - `feat/indec-connector` merged into `main` (`83f510f`) and pushed.
 
+- **README** on `docs/readme` (owner request, 2026-12-13), with three screenshots in `docs/img/`. They show only Comex Stat and INDEC data, because World Bank values must not be redistributed. The run steps were tested from a clean clone.
+- Found, not fixed: the desk describes the Eurostat, Comex Stat and INDEC series as "An index level, not a cash price" (they are trade unit values), and its Source line names only BLS and the World Bank. `sources.md` has no entry for those three sources.
+
 ### Next
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).
 2. Still uncovered: Morocco → India and Morocco → Europe freight, freight into Morocco. DAP fob Morocco is covered by G11.

@@ -19,7 +19,7 @@ PriceWatch divides value (or freight) by net weight and leaves out months under 
 |---|---|---|
 | [Eurostat Comext](https://ec.europa.eu/eurostat/comext/newxtweb/), dataset DS-045409 | `ES.*`: EU imports from Morocco, and ammonia | Eurostat copyright notice (CC BY 4.0), source and changes stated |
 | [Comex Stat](https://comexstat.mdic.gov.br/en/geral), Brazil (MDIC/SECEX) | `BR.*`: sulphur, ammonia, MAP and TSP fob Morocco, freight from Morocco | Reproduction free with the source cited |
-| [INDEC](https://comex.indec.gob.ar/), Argentina | `AR.*`: DAP and MAP fob Morocco, freight from Morocco | Creative Commons, source cited; the exact variant was not confirmed |
+| [INDEC](https://comex.indec.gob.ar/), Argentina | `AR.*`: DAP and MAP fob Morocco, freight from Morocco | CC BY-SA 4.0, source cited; values derived from it are shared under the same licence |
 
 # Licensed files (spec G6)
 
@@ -27,7 +27,7 @@ Owner decision 2026-12-08: price-reporting-agency and consultancy assessments st
 
 # World Bank Pink Sheet (all commodity markets, spec G5)
 
-Owner decision 2026-12-08 (option A): the monthly World Bank Commodity Price Data (the Pink Sheet) is admitted for this **local, single-user, non-commercial** workstation only. The World Bank's [terms of use for datasets](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets) allow non-commercial use; commercial use, derivative works and resale need written consent. No per-dataset license entry was found in the World Bank data catalog, and many series credit third parties (for example Bloomberg Finance L.P.). Every page that shows Pink Sheet data carries: *The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, Legal.* **Before any team, subscription or redistribution use, stop and ask the World Bank in writing.** No World Bank data is bundled in the repository. Series, connector and checks: `specs/G5-commodity-markets.md`.
+Owner decision 2026-12-08 (option A): the monthly World Bank Commodity Price Data (the Pink Sheet) is admitted for this **local, single-user, non-commercial** workstation only. The World Bank's [terms of use for datasets](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets) allow non-commercial use; commercial use, derivative works and resale need written consent. No per-dataset license entry was found in the World Bank data catalog, and many series credit third parties (for example Bloomberg Finance L.P.). Every page that shows Pink Sheet data carries: *The World Bank Group authorizes the use of this material subject to the terms and conditions on its website, Legal.* **Changed 2026-12-13 (owner, spec G12):** the values may appear on the free, non-commercial public site, with attribution, under the World Bank's [Terms of Use for Datasets](https://www.worldbank.org/ext/en/legal/terms-conditions/datasets); the reasons and the remaining uncertainty are in `specs/G12-public-site.md`. Before any commercial, team or subscription use, still ask the World Bank in writing. The daily values are kept on the `data` branch, not on `main`. Series, connector and checks: `specs/G5-commodity-markets.md`.
 
 ## Reuse and attribution
 

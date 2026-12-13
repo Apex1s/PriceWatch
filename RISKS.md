@@ -1,1 +1,3 @@
 Local single user only. Do not bind to a LAN or publish this server. Historical backtests using revised data can be optimistic. Source network or reporting can lag; check observation dates. Local alerts do not send messages. Sleep interrupts refresh. No private/company datasets. Inspect backups before recovery. Public licensing, security, tenancy, billing and operations review required before commercial launch.
+
+Public site (spec G12): third parties named by the World Bank may claim rights over some series; remove a series on request. A source may block GitHub's servers: its last values stay, with a notice. The site is static: no accounts, no visitor data.

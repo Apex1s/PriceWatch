@@ -1,0 +1,99 @@
+/// The same engine for a web page, through WebAssembly. No network, no files: the page hands over the numbers.
+namespace sim
+
+pub const BINS: u64 = 40
+/// Numbers written by `risk`: 7 results, 5 for each of the three prices, 2 histogram ends, then the bars.
+pub const OUT: u64 = 7 + 15 + 2 + 40
+
+fn three(json: [u8]) -> Vec<Series> fails { BadData, std.json.Bad, std.Malformed } {
+    let raw = std.json.decode<Vec<RawSeries>>(std.text.from_utf8_slice(json)?)?
+    [pick(raw, "BR.map-ma")?, pick(raw, "BR.sulphur")?, pick(raw, "BR.ammonia")?]
+}
+
+/// `terms`: months, tonnes a month, fixed price (0 for market), sulphur and ammonia used per tonne,
+/// other costs, then the shocks to MAP, sulphur and ammonia in percent.
+fn terms_of(t: [f64]) -> Contract fails { BadOption } {
+    for v in t { if !std.f64.is_finite(v) { fail BadOption { why: "not a number" } } }
+    if t[0] < 1.0 || t[0] > 60.0 { fail BadOption { why: "months" } }
+    let .Some(months) = Months.check(t[0].to_u64()) else { fail BadOption { why: "months" } }
+    let .Some(tonnes) = Tonnes.check(t[1]) else { fail BadOption { why: "tonnes" } }
+    let .Some(sulphur) = Use.check(t[3]) else { fail BadOption { why: "sulphur" } }
+    let .Some(ammonia) = Use.check(t[4]) else { fail BadOption { why: "ammonia" } }
+    if t[5] < 0.0 || t[5] > 1.0e9 { fail BadOption { why: "other costs" } }
+    if t[2] < 0.0 { fail BadOption { why: "price" } }
+    let fixed: Option<Price> = if t[2] > 0.0 { Price.check(t[2]) } else { .None }
+    Contract { months, tonnes, fixed, uses: [sulphur, ammonia], other: t[5] }
+}
+
+fn compute(json: [u8], t: [f64], runs: Runs, seed: u64, mut out: [f64]) fails { BadData, BadOption, std.json.Bad, std.Malformed } {
+    let c = terms_of(t)?
+    let all = three(json)?
+    let m = market(all, [Buy { id: "BR.map-ma", amount: t[6] }, Buy { id: "BR.sulphur", amount: t[7] }, Buy { id: "BR.ammonia", amount: t[8] }])?
+    let width = row_width(m)
+    let count: u64 = runs
+    let rows: Vec<f64> = Vec.filled(count * width, 0.0)
+    for k in 0..count { scenario(m, c, seed, k, mut rows.items.slice_mut(k * width, (k + 1) * width)) }
+    let total = column(rows, width, 0)
+    out[0] = mean(total)
+    out[1] = percentile(total, 5)
+    out[2] = percentile(total, 50)
+    out[3] = percentile(total, 95)
+    out[4] = worst(total)
+    out[5] = losing(total)
+    out[6] = safe_price(rows, width)
+    for i in 0..3 {
+        let start: f64 = m.factors[i].start
+        let end = column(rows, width, i + 1)
+        out[7 + i * 5] = start
+        out[8 + i * 5] = percentile(end, 5)
+        out[9 + i * 5] = percentile(end, 95)
+        out[10 + i * 5] = std.f64.sqrt(m.factors[i].variance)
+        out[11 + i * 5] = last(all[i]).month.to_f64()
+    }
+    // The bars cover the middle 98%; the few scenarios beyond are counted in the end bars.
+    let lo = percentile(total, 1)
+    let hi = percentile(total, 99)
+    out[22] = lo
+    out[23] = hi
+    for b in 0..BINS { out[24 + b] = 0.0 }
+    let size = (hi - lo) / BINS.to_f64()
+    for x in total {
+        let at: u64 = if x <= lo || !(size > 0.0) { 0 } else { std.num.min(((x - lo) / size).to_u64(), BINS - 1) }
+        out[24 + at] = out[24 + at] + 1.0
+    }
+}
+
+/// Returns 0, 1 for bad options, 2 for bad data, 3 for wrong sizes.
+@export("risk")
+pub fn risk(json: [u8], terms: [f64], runs: u32, seed: u32, mut out: [f64]) -> i32 {
+    if terms.len() != 9 || out.len() != OUT { return 3 }
+    let .Some(n) = Runs.check(runs.to_u64()) else { return 1 }
+    try {
+        compute(json, terms, n, seed.to_u64(), mut out)?
+        0
+    } catch {
+        BadOption { .. } => 1,
+        BadData { .. } => 2,
+        std.json.Bad { .. } => 2,
+        std.Malformed { .. } => 2,
+    }
+}
+
+/// The model's record for the three series: months held, months tried.
+@export("risk_record")
+pub fn risk_record(json: [u8], mut out: [f64]) -> i32 {
+    if out.len() != 6 { return 3 }
+    try {
+        let all = three(json)?
+        for i in 0..3 {
+            let r = record(all[i], 60)
+            out[i * 2] = r.held.to_f64()
+            out[i * 2 + 1] = r.tried.to_f64()
+        }
+        0
+    } catch {
+        BadData { .. } => 2,
+        std.json.Bad { .. } => 2,
+        std.Malformed { .. } => 2,
+    }
+}

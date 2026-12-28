@@ -1,0 +1,117 @@
+/// The contract, the scenarios and the risk figures.
+namespace sim
+
+pub type Months = u64 where self >= 1 && self <= 60
+pub type Tonnes = f64 where self > 0.0 && self <= 1.0e8
+/// Tonnes of an input used per tonne sold.
+pub type Use = f64 where self >= 0.0 && self <= 10.0
+/// A sudden change in a starting price: 0.3 is +30%.
+pub type Jump = f64 where self > -1.0 && self <= 10.0
+pub type Runs = u64 where self >= 100 && self <= 5000000
+
+/// Sells one product, buys inputs at the market price. Factor 0 is the product; factor k + 1 is input k.
+pub struct Contract {
+    months: Months,
+    tonnes: Tonnes,
+    fixed: Option<Price>,
+    uses: Vec<Use>,
+    other: f64,
+}
+
+pub struct Market { factors: Vec<Factor>, chol: Vec<f64>, jumps: Vec<Jump> }
+
+/// Numbers per scenario row: the total margin, each price in the last month, the average cost of a tonne.
+pub fn row_width(m: Market) -> u64 { m.factors.len() + 2 }
+
+/// One scenario, written as one row.
+pub fn scenario(m: Market, c: Contract, seed: u64, k: u64, mut out: [f64]) {
+    let n = m.factors.len()
+    let rng = std.rand.seeded(std.rand.splitmix_word(seed, k))
+    let price: [f64; 8] = [0.0; 8]
+    let h: [f64; 8] = [0.0; 8]
+    let z: [f64; 8] = [0.0; 8]
+    for i in 0..n {
+        let start: f64 = m.factors[i].start
+        let jump: f64 = m.jumps[i]
+        price[i] = start * (1.0 + jump)
+        h[i] = m.factors[i].variance
+    }
+    let months: u64 = c.months
+    let tonnes: f64 = c.tonnes
+    let total = 0.0
+    let costs = 0.0
+    for _ in 0..months {
+        for i in 0..n { z[i] = rng.normal() }
+        for i in 0..n {
+            let e = 0.0
+            for j in 0..=i { e += m.chol[i * n + j] * z[j] }
+            let g = m.factors[i].g
+            let x = std.f64.sqrt(h[i]) * e
+            price[i] = price[i] * std.f64.exp(x - h[i] / 2.0)
+            h[i] = g.omega + g.alpha * x * x + g.beta * h[i]
+        }
+        let sold = match c.fixed { .Some(p) => { let v: f64 = p; v }, .None => price[0] }
+        let cost = c.other
+        for i in 1..n {
+            let u: f64 = c.uses[i - 1]
+            cost += u * price[i]
+        }
+        total += tonnes * (sold - cost)
+        costs += cost
+    }
+    out[0] = total
+    for i in 0..n { out[i + 1] = price[i] }
+    out[n + 1] = costs / months.to_f64()
+}
+
+/// All scenarios, one row each. The result does not depend on the number of threads.
+pub fn simulate(m: Market, c: Contract, runs: Runs, seed: u64) -> Vec<f64> needs { std.tasks.Tasks } {
+    let count: u64 = runs
+    let width = row_width(m)
+    let block: u64 = 500
+    let out = Vec.filled(count * width, 0.0)
+    std.tasks.par_for_chunks_mut(mut out, block * width) { at, mut chunk =>
+        for r in 0..(chunk.len() / width) {
+            scenario(m, c, seed, at * block + r, mut chunk[r * width..(r + 1) * width])
+        }
+    }
+    out
+}
+
+/// Column `k` of the scenario rows, sorted.
+pub fn column(rows: Vec<f64>, width: u64, k: u64) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for r in 0..(rows.len() / width) { out.push(rows[r * width + k]) }
+    out.sort_by { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+    out
+}
+
+/// Nearest-rank percentile of sorted values.
+pub fn percentile(sorted: Vec<f64>, pct: u64) -> f64 {
+    let rank = (sorted.len() * pct + 99) / 100
+    sorted[if rank == 0 { 0 } else { rank - 1 }]
+}
+
+pub fn mean(xs: Vec<f64>) -> f64 {
+    let t = 0.0
+    for x in xs { t += x }
+    t / xs.len().to_f64()
+}
+
+/// Average of the lowest 5%.
+pub fn worst(sorted: Vec<f64>) -> f64 {
+    let n = (sorted.len() * 5 + 99) / 100
+    let t = 0.0
+    for i in 0..n { t += sorted[i] }
+    t / n.to_f64()
+}
+
+pub fn losing(sorted: Vec<f64>) -> f64 {
+    let n: u64 = 0
+    for x in sorted { if x < 0.0 { n += 1 } }
+    n.to_f64() / sorted.len().to_f64()
+}
+
+/// The lowest fixed price that loses money in at most 5% of scenarios. At a fixed price a scenario
+/// loses exactly when its average cost is above that price, so this is read off, not searched for.
+pub fn safe_price(rows: Vec<f64>, width: u64) -> f64 { percentile(column(rows, width, width - 1), 95) }

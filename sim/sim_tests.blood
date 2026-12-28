@@ -1,0 +1,212 @@
+/// Synthetic prices only: no published value is copied here.
+namespace sim
+
+fn close(a: f64, b: f64, tol: f64) -> bool { std.f64.abs(a - b) <= tol }
+
+/// `n` months of prices with normal log changes of the given size, from January 2015.
+fn made_up(id: str, n: u64, swing: f64, seed: u64) -> Series {
+    let rng = std.rand.seeded(seed)
+    let obs: Vec<Obs> = []
+    let p: f64 = 300.0
+    for i in 0..n {
+        obs.push(Obs { month: 24180 + i.to_i64(), price: Price(p) })
+        p = p * std.f64.exp(swing * rng.normal())
+    }
+    Series { id: id.clone(), name: id.clone(), unit: "$/t", obs }
+}
+
+fn flat(p: f64) -> Factor {
+    Factor { start: Price(p), g: garch(0.0, 0.0, 0.0), variance: 0.0, long_run: 0.0, shocks: [] }
+}
+
+fn why(json: str, id: str) -> str {
+    try {
+        let _ = pick(std.json.decode<Vec<RawSeries>>(json)?, id)?
+        "accepted"
+    } catch {
+        BadData { why } => why,
+        std.json.Bad { .. } => "not json",
+    }
+}
+
+fn refused(args: Vec<str>) -> bool {
+    try { let _ = options(args)?; false } catch { BadOption { .. } => true }
+}
+
+test "months" {
+    assert month_of("2015-01-01")? == 24180
+    assert month_name(24180) == "2015-01" && month_name(24191) == "2015-12"
+    assert (month_of("2015-13-01") catch { BadData { .. } => -1 }) == -1
+}
+
+test "invalid data is refused, never repaired" {
+    let head = "[{\"id\":\"a\",\"name\":\"a\",\"unit\":\"t\",\"points\":["
+    assert why("${head}{\"date\":\"2020-01-01\",\"value\":5}]}]", "a") == "accepted"
+    assert why("${head}{\"date\":\"2020-01-01\",\"value\":0}]}]", "a").contains("invalid price")
+    assert why("${head}{\"date\":\"2020-01-01\",\"value\":-5}]}]", "a").contains("invalid price")
+    assert why("${head}{\"date\":\"2020-02-01\",\"value\":5},{\"date\":\"2020-01-01\",\"value\":5}]}]", "a").contains("out of order")
+    assert why("${head}]}]", "a").contains("empty")
+    assert why("${head}]}]", "b").contains("not in the file")
+}
+
+test "a gap gives no monthly change" {
+    let s = Series { id: "a", name: "a", unit: "t", obs: [
+        Obs { month: 10, price: Price(100.0) }, Obs { month: 11, price: Price(110.0) },
+        Obs { month: 13, price: Price(200.0) }, Obs { month: 14, price: Price(100.0) },
+    ] }
+    let c = changes(s)
+    assert c.len() == 2 && c[0].month == 11 && c[1].month == 14
+    assert close(c[1].value, std.f64.ln(0.5), 1.0e-12)
+}
+
+test "steady prices: margin is plain arithmetic" {
+    let m = Market { factors: [flat(1000.0), flat(500.0), flat(400.0)], chol: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], jumps: [Jump(0.0), Jump(0.2), Jump(0.0)] }
+    let c = Contract { months: 12, tonnes: Tonnes(100.0), fixed: .None, uses: [Use(0.5), Use(0.25)], other: 200.0 }
+    let out: Vec<f64> = Vec.filled(5, 0.0)
+    scenario(m, c, 1, 0, mut out)
+    // 12 x 100 x (1000 - 0.5 x 600 - 0.25 x 400 - 200)
+    assert close(out[0], 480000.0, 1.0e-6) && close(out[2], 600.0, 1.0e-9) && close(out[4], 600.0, 1.0e-9)
+    let d = Contract { months: 12, tonnes: Tonnes(100.0), fixed: .Some(Price(900.0)), uses: [Use(0.5), Use(0.25)], other: 200.0 }
+    scenario(m, d, 1, 0, mut out)
+    assert close(out[0], 360000.0, 1.0e-6)
+}
+
+test "average simulated price stays at the starting price" {
+    let f = factor(made_up("a", 140, 0.08, 7))?
+    let m = Market { factors: [move f], chol: [1.0], jumps: [Jump(0.0)] }
+    let start: f64 = m.factors[0].start
+    let c = Contract { months: 12, tonnes: Tonnes(1.0), fixed: .None, uses: [], other: 0.0 }
+    provide { std.tasks.PoolTasks } {
+        let rows = simulate(m, c, 20000, 3)
+        assert close(mean(column(rows, 3, 1)) / start, 1.0, 0.02)
+        assert close(mean(column(rows, 3, 0)) / (12.0 * start), 1.0, 0.02)
+    }
+}
+
+test "same seed, same result, whatever the split between threads" {
+    let a = factor(made_up("a", 140, 0.08, 7))?
+    let b = factor(made_up("b", 140, 0.12, 8))?
+    let fs: Vec<Factor> = [move a, move b]
+    let chol = cholesky(correlation(fs)?, 2)?
+    let m = Market { factors: move fs, chol, jumps: [Jump(0.0), Jump(0.0)] }
+    let c = Contract { months: 6, tonnes: Tonnes(1.0), fixed: .None, uses: [Use(0.5)], other: 0.0 }
+    provide { std.tasks.PoolTasks } {
+        let rows = simulate(m, c, 1200, 9)
+        assert rows == simulate(m, c, 1200, 9)
+        assert rows != simulate(m, c, 1200, 10)
+        let one: Vec<f64> = Vec.filled(4, 0.0)
+        for k in 0..1200 {
+            scenario(m, c, 9, k, mut one)
+            assert one[0] == rows[k * 4] && one[2] == rows[k * 4 + 2]
+        }
+    }
+}
+
+test "the fit finds the size of the swings, and the record is close to 90%" {
+    let s = made_up("a", 600, 0.08, 11)
+    let f = factor(s)?
+    assert close(std.f64.sqrt(f.long_run), 0.08, 0.008)
+    let r = record(s, 300)
+    assert r.tried == 299 && r.held.to_f64() / 299.0 > 0.84 && r.held.to_f64() / 299.0 < 0.95
+}
+
+test "volatility that comes in waves is recognised" {
+    let rng = std.rand.seeded(5)
+    let truth = garch(0.01, 0.3, 0.6)
+    let h = 0.01
+    let xs: Vec<Change> = []
+    for i in 0..3000 {
+        let x = std.f64.sqrt(h) * rng.normal()
+        xs.push(Change { month: i.to_i64(), value: x })
+        h = truth.omega + truth.alpha * x * x + truth.beta * h
+    }
+    let g = fit(xs)
+    assert close(g.alpha, 0.3, 0.08) && close(g.beta, 0.6, 0.12)
+}
+
+test "links between series" {
+    let l = cholesky([1.0, 0.6, 0.6, 1.0], 2)?
+    assert close(l[2], 0.6, 1.0e-12) && close(l[3], 0.8, 1.0e-12) && l[1] == 0.0
+    let same = try { let _ = cholesky([1.0, 1.0, 1.0, 1.0], 2)?; false } catch { BadData { .. } => true }
+    assert same
+}
+
+test "percentiles use the nearest rank" {
+    let xs: Vec<f64> = []
+    for i in 1..=100 { xs.push(i.to_f64() - 10.0) }
+    assert percentile(xs, 5) == -5.0 && percentile(xs, 50) == 40.0 && percentile(xs, 95) == 85.0
+    assert worst(xs) == -7.0
+    assert close(losing(xs), 0.09, 1.0e-12)
+}
+
+test "options outside their limits are refused" {
+    assert !refused(["--file", "x"])
+    assert refused([])
+    assert refused(["--file", "x", "--months", "0"])
+    assert refused(["--file", "x", "--months", "61"])
+    assert refused(["--file", "x", "--tonnes", "-5"])
+    assert refused(["--file", "x", "--price", "0"])
+    assert refused(["--file", "x", "--runs", "99"])
+    assert refused(["--file", "x", "--buy", "BR.sulphur=-1"])
+    assert refused(["--file", "x", "--buy", "BR.map-ma=1"])
+    assert refused(["--file", "x", "--weather", "1"])
+    assert refused(["--file", "x", "--seed"])
+}
+
+test "series that end apart, or a shock outside the contract, are refused" {
+    let a = made_up("a", 100, 0.08, 1)
+    let b = made_up("b", 99, 0.08, 2)
+    let apart = try { let _ = market([a.clone(), move b], [])?; false } catch { BadData { .. } => true, BadOption { .. } => false }
+    assert apart
+    let stray = try { let _ = market([move a], [Buy { id: "zz", amount: 10.0 }])?; false } catch { BadData { .. } => false, BadOption { .. } => true }
+    assert stray
+}
+
+test "money is written with separators" {
+    assert money(1234567.8, 1) == "1,234,567.8" && money(-27.5, 2) == "-27.50" && money(999.0, 0) == "999"
+}
+
+// Generated contracts: Blood draws the terms, and shrinks any failure to its smallest case.
+
+fn drawn(mut t: std.Tape, fixed: Option<Price>) -> Contract {
+    Contract {
+        months: Months(t.pick(24) + 1),
+        tonnes: Tonnes(t.pick(50000).to_f64() + 1.0),
+        fixed,
+        uses: [Use(t.pick(100).to_f64() / 50.0)],
+        other: t.pick(400).to_f64(),
+    }
+}
+
+fn drawn_market(mut t: std.Tape, jump: f64) -> Market fails { BadData } {
+    let a = factor(made_up("a", 60, 0.01 + t.pick(20).to_f64() / 100.0, t.pick(1000)))?
+    let b = factor(made_up("b", 60, 0.01 + t.pick(20).to_f64() / 100.0, t.pick(1000) + 1000))?
+    let fs: Vec<Factor> = [move a, move b]
+    let chol = cholesky(correlation(fs)?, 2)?
+    Market { factors: move fs, chol, jumps: [Jump(0.0), Jump(jump)] }
+}
+
+test "any contract: the safe price loses in at most 5% of scenarios" (seed: u64, mut t: std.Tape) {
+    let m = drawn_market(mut t, 0.0)?
+    let c = drawn(mut t, .None)
+    provide { std.tasks.PoolTasks } {
+        let safe = safe_price(simulate(m, c, 200, seed), 4)
+        if safe > 0.0 {
+            let at = Contract { months: c.months, tonnes: c.tonnes, fixed: .Some(Price(safe * 1.000001)), uses: [c.uses[0]], other: c.other }
+            assert losing(column(simulate(m, at, 200, seed), 4, 0)) <= 0.05
+        }
+    }
+}
+
+test "any contract: dearer inputs never help, in any scenario" (seed: u64, mut t: std.Tape) {
+    let c = drawn(mut t, .None)
+    let calm = drawn_market(mut t, 0.0)?
+    let up = Market { factors: calm.factors.clone(), chol: calm.chol.clone(), jumps: [Jump(0.0), Jump(0.3)] }
+    let x: Vec<f64> = Vec.filled(4, 0.0)
+    let y: Vec<f64> = Vec.filled(4, 0.0)
+    for k in 0..100 {
+        scenario(calm, c, seed, k, mut x)
+        scenario(up, c, seed, k, mut y)
+        assert y[0] <= x[0] && y[3] >= x[3]
+    }
+}

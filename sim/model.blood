@@ -1,0 +1,154 @@
+/// Volatility of each series, the links between them, and the model's own record.
+namespace sim
+
+/// GARCH(1,1): next variance = omega + alpha * change^2 + beta * variance.
+@derive(Copy)
+pub struct Garch { omega: f64, alpha: f64, beta: f64 }
+
+pub const MIN_CHANGES: u64 = 24
+/// 95th percentile of the normal distribution: +/- this many deviations hold 90%.
+pub const Z95: f64 = 1.6448536269514722
+
+pub fn garch(long_run: f64, alpha: f64, beta: f64) -> Garch {
+    Garch { omega: long_run * (1.0 - alpha - beta), alpha, beta }
+}
+
+/// Runs the variance through `xs` and calls `see(index, variance)` with the variance expected before each change.
+/// Months without a change move it to its expected value. Returns the variance for the month after the last change.
+fn walk(g: Garch, xs: [Change], long_run: f64, see: (u64, f64) -> () from { see }) -> f64 {
+    let h = long_run
+    for i in 0..xs.len() {
+        if i > 0 {
+            for _ in 1..(xs[i].month - xs[i - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
+        }
+        see(i, h)
+        let x = xs[i].value
+        h = g.omega + g.alpha * x * x + g.beta * h
+    }
+    h
+}
+
+pub fn mean_square(xs: [Change]) -> f64 {
+    let t = 0.0
+    for x in xs { t += x.value * x.value }
+    t / xs.len().to_f64()
+}
+
+/// Twice the negative log-likelihood, without its constant. Lower is better.
+pub fn misfit(g: Garch, xs: [Change], long_run: f64) -> f64 {
+    let t = 0.0
+    walk(g, xs, long_run) { i, h => t += std.f64.ln(h) + xs[i].value * xs[i].value / h }
+    t
+}
+
+/// Best parameters on a grid: alpha 0 to 0.50 and beta 0 to 0.95, together at most 0.98. Ties keep the simpler model.
+pub fn fit(xs: [Change]) -> Garch {
+    let long_run = mean_square(xs)
+    let best = garch(long_run, 0.0, 0.0)
+    let score = misfit(best, xs, long_run)
+    for a in 1..=25 {
+        for b in 0..=38 {
+            let alpha = a.to_f64() * 0.02
+            let beta = b.to_f64() * 0.025
+            if alpha + beta <= 0.98 {
+                let g = garch(long_run, alpha, beta)
+                let s = misfit(g, xs, long_run)
+                if s < score - 1.0e-9 {
+                    best = g
+                    score = s
+                }
+            }
+        }
+    }
+    best
+}
+
+/// One series, ready to simulate.
+pub struct Factor { start: Price, g: Garch, variance: f64, long_run: f64, shocks: Vec<Change> }
+
+pub fn factor(s: Series) -> Factor fails { BadData } {
+    let xs = changes(s)
+    if xs.len() < MIN_CHANGES { fail BadData { why: "${s.id} has only ${xs.len()} monthly changes; $MIN_CHANGES are needed" } }
+    let long_run = mean_square(xs)
+    if !(long_run > 0.0) { fail BadData { why: "${s.id} never moves" } }
+    let end = last(s)
+    let g = fit(xs)
+    let shocks: Vec<Change> = []
+    let h = walk(g, xs, long_run) { i, v => shocks.push(Change { month: xs[i].month, value: xs[i].value / std.f64.sqrt(v) }) }
+    for _ in 0..(end.month - xs[xs.len() - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
+    Factor { start: end.price, g, variance: h, long_run, shocks }
+}
+
+/// Correlation of the standardized changes on the months every series has, row by row.
+pub fn correlation(fs: Vec<Factor>) -> Vec<f64> fails { BadData } {
+    let n = fs.len()
+    let rows: Vec<f64> = []
+    let count: u64 = 0
+    for c in fs[0].shocks {
+        let row: Vec<f64> = [c.value]
+        for k in 1..n {
+            for d in fs[k].shocks { if d.month == c.month { row.push(d.value) } }
+        }
+        if row.len() == n {
+            for v in row { rows.push(v) }
+            count += 1
+        }
+    }
+    if count < MIN_CHANGES { fail BadData { why: "the series share only $count monthly changes; $MIN_CHANGES are needed" } }
+    let out = Vec.filled(n * n, 0.0)
+    for i in 0..n {
+        for j in 0..n {
+            let ij = 0.0
+            let ii = 0.0
+            let jj = 0.0
+            for r in 0..count {
+                let a = rows[r * n + i]
+                let b = rows[r * n + j]
+                ij += a * b
+                ii += a * a
+                jj += b * b
+            }
+            out[i * n + j] = ij / std.f64.sqrt(ii * jj)
+        }
+    }
+    out
+}
+
+/// Lower-triangular L with L * L' = c.
+pub fn cholesky(c: Vec<f64>, n: u64) -> Vec<f64> fails { BadData } {
+    let l = Vec.filled(n * n, 0.0)
+    for i in 0..n {
+        for j in 0..=i {
+            let t = c[i * n + j]
+            for k in 0..j { t -= l[i * n + k] * l[j * n + k] }
+            if i == j {
+                if !(t > 1.0e-10) { fail BadData { why: "two of the series move as one; use different series" } }
+                l[i * n + i] = std.f64.sqrt(t)
+            } else {
+                l[i * n + j] = t / l[j * n + j]
+            }
+        }
+    }
+    l
+}
+
+@derive(Copy)
+pub struct Record { held: u64, tried: u64 }
+
+/// Replays history: each month from the `warmup`-th change on, fitted on earlier months only.
+/// Counts how often the next change fell inside the band that should hold 90% of them.
+pub fn record(s: Series, warmup: u64) -> Record {
+    let xs = changes(s)
+    let r = Record { held: 0, tried: 0 }
+    for i in warmup..xs.len() {
+        let past = xs.view_of()[0..i]
+        let long_run = mean_square(past)
+        let g = fit(past)
+        let h = walk(g, past, long_run) { _, _ => {} }
+        for _ in 1..(xs[i].month - xs[i - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
+        // The centre is -h/2 in logs, so that the average price stays put.
+        if std.f64.abs(xs[i].value + h / 2.0) <= Z95 * std.f64.sqrt(h) { r.held += 1 }
+        r.tried += 1
+    }
+    r
+}

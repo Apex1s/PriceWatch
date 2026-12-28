@@ -1,0 +1,75 @@
+/// Reads PriceWatch series files and turns them into monthly changes. Gaps stay gaps.
+namespace sim
+
+/// A price in the series' own unit. Never zero, never negative.
+pub type Price = f64 where self > 0.0 && self < 1.0e12
+
+@derive(std.Json)
+pub struct RawPoint { date: str, value: f64 }
+
+@derive(std.Json)
+pub struct RawSeries { id: str, name: str, unit: str, points: Vec<RawPoint> }
+
+@derive(Copy)
+pub struct Obs { month: i64, price: Price }
+
+/// One log change, from the month before to `month`.
+@derive(Copy)
+pub struct Change { month: i64, value: f64 }
+
+pub struct Series { id: str, name: str, unit: str, obs: Vec<Obs> }
+
+pub struct BadData { why: str }
+
+/// Months since year 0 for a "YYYY-MM-DD" date.
+pub fn month_of(date: str) -> i64 fails { BadData } {
+    let parts = date.split("-")
+    if date.len() != 10 || parts.len() != 3 { fail BadData { why: "bad date $date" } }
+    let year = std.num.parse_i64(parts[0]) catch { _ => fail BadData { why: "bad date $date" } }
+    let month = std.num.parse_i64(parts[1]) catch { _ => fail BadData { why: "bad date $date" } }
+    if month < 1 || month > 12 { fail BadData { why: "bad date $date" } }
+    year * 12 + month - 1
+}
+
+pub fn month_name(m: i64) -> str {
+    let mm = m % 12 + 1
+    let pad = if mm < 10 { "0" } else { "" }
+    "${m / 12}-$pad$mm"
+}
+
+/// The series called `id`, checked: every price valid, months strictly increasing.
+pub fn pick(all: Vec<RawSeries>, id: str) -> Series fails { BadData } {
+    for raw in all {
+        if raw.id == id {
+            let obs: Vec<Obs> = []
+            for p in raw.points {
+                let .Some(price) = Price.check(p.value) else { fail BadData { why: "$id has an invalid price on ${p.date}" } }
+                let month = month_of(p.date)?
+                if obs.len() > 0 && obs[obs.len() - 1].month >= month {
+                    fail BadData { why: "$id has months out of order at ${p.date}" }
+                }
+                obs.push(Obs { month, price })
+            }
+            if obs.len() == 0 { fail BadData { why: "$id is empty" } }
+            return Series { id: raw.id.clone(), name: raw.name.clone(), unit: raw.unit.clone(), obs }
+        }
+    }
+    fail BadData { why: "series $id is not in the file" }
+}
+
+pub fn last(s: Series) -> Obs { s.obs[s.obs.len() - 1] }
+
+/// Log changes between consecutive months. A change across a gap is not a monthly change, so it is skipped.
+pub fn changes(s: Series) -> Vec<Change> {
+    let out: Vec<Change> = []
+    for i in 1..s.obs.len() {
+        let a = s.obs[i - 1]
+        let b = s.obs[i]
+        if b.month == a.month + 1 {
+            let pa: f64 = a.price
+            let pb: f64 = b.price
+            out.push(Change { month: b.month, value: std.f64.ln(pb / pa) })
+        }
+    }
+    out
+}

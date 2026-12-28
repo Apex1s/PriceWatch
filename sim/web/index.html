@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PriceWatch · Contract risk</title>
+<link rel="stylesheet" href="risk.css">
+<script defer src="risk.js"></script>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="https://apex1s.github.io/PriceWatch/"><i aria-hidden="true"></i>PRICEWATCH</a><span>Contract risk</span></div></header>
+<main class="wrap">
+  <h1 id="headline" aria-live="polite">Loading the latest prices…</h1>
+  <p class="soft" id="context"></p>
+  <div class="grid">
+    <form id="terms">
+      <fieldset>
+        <legend>The contract</legend>
+        <label class="check"><input type="checkbox" id="market"> Sell at each month's market price</label>
+        <label>Fixed selling price <output></output><input type="range" id="price" min="600" max="1600" step="5" value="990" data-unit="$/t"></label>
+        <label>Length <output></output><input type="range" id="months" min="1" max="36" step="1" value="12" data-unit="months"></label>
+        <label>Volume a month <output></output><input type="range" id="tonnes" min="1000" max="50000" step="1000" value="10000" data-unit="t"></label>
+      </fieldset>
+      <fieldset>
+        <legend>What if, tomorrow</legend>
+        <label>Sulphur moves <output></output><input type="range" id="ds" min="-50" max="100" step="5" value="0" data-unit="%"></label>
+        <label>Ammonia moves <output></output><input type="range" id="da" min="-50" max="100" step="5" value="0" data-unit="%"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Your costs (placeholders, set your own)</legend>
+        <label>Sulphur per tonne sold <output></output><input type="range" id="us" min="0" max="1" step="0.01" value="0.48" data-unit="t"></label>
+        <label>Ammonia per tonne sold <output></output><input type="range" id="ua" min="0" max="0.5" step="0.002" value="0.134" data-unit="t"></label>
+        <label>All other costs <output></output><input type="range" id="other" min="0" max="800" step="10" value="250" data-unit="$/t"></label>
+      </fieldset>
+    </form>
+    <section aria-label="Results">
+      <dl class="key">
+        <div><dt>Lowest safe fixed price</dt><dd id="safe">–</dd><p>Loses money in at most 5% of scenarios</p></div>
+        <div><dt>Chance of a loss</dt><dd id="loss">–</dd><p>Over the whole contract</p></div>
+        <div><dt>Average of the worst 5%</dt><dd id="worst">–</dd><p id="average"></p></div>
+      </dl>
+      <h2>Margin over the contract, 20,000 scenarios</h2>
+      <div id="chart"></div>
+      <p class="soft" id="speed"></p>
+      <h2>Where prices could be at the end</h2>
+      <div class="scroll"><table><thead><tr><th>Price, $/t</th><th>Latest</th><th>90% of scenarios</th><th>Record of the model</th></tr></thead><tbody id="prices"></tbody></table></div>
+      <p class="soft">Record: how often the next month's price landed inside the band meant to hold 90% of them, replaying history. Below 90% suggests that real risk is larger than shown.</p>
+    </section>
+  </div>
+</main>
+<footer class="wrap soft">Average prices of Brazilian imports, from <a href="https://comexstat.mdic.gov.br/en/geral">Comex Stat (MDIC/SECEX)</a>; unit values calculated by PriceWatch. Sulphur and ammonia are arrival prices in Brazil, used as a stand-in for a Moroccan producer's costs. Simulated in your browser; nothing is sent. Not a price, not investment advice. <a href="https://github.com/Apex1s/PriceWatch">Source code</a>.</footer>
+</body>
+</html>

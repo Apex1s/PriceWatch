@@ -1,0 +1,227 @@
+/// Command line: reads the options and a PriceWatch series file, prints the risk report.
+namespace sim
+
+pub const USAGE: str = """
+Contract risk simulator. Reads a PriceWatch series file and prints a risk report.
+
+  blood run -- --file FILE [options]
+
+  --file FILE        PriceWatch series file (comexstat.json on the data branch)
+  --sell ID          product sold                       (BR.map-ma)
+  --buy ID=TONNES    input used per tonne sold; repeat  (BR.sulphur=0.48, BR.ammonia=0.134)
+  --price PRICE      fixed selling price per tonne      (market price)
+  --other COST       all other costs per tonne sold     (250)
+  --months N         length, 1 to 60                    (12)
+  --tonnes N         tonnes a month                     (10000)
+  --shock ID=PCT     sudden change in a starting price; repeat, for example BR.sulphur=30
+  --runs N           scenarios, 100 to 5000000          (100000)
+  --seed N           same seed, same result             (1)
+
+"""
+
+pub struct BadOption { why: str }
+
+pub struct Buy { id: str, amount: f64 }
+
+pub struct Options { file: str, sell: str, buys: Vec<Buy>, shocks: Vec<Buy>, contract: Contract, runs: Runs, seed: u64 }
+
+fn number(flag: str, text: str) -> f64 fails { BadOption } {
+    let v = std.num.parse_f64(text) catch { _ => fail BadOption { why: "$flag needs a number, not $text" } }
+    if !std.f64.is_finite(v) { fail BadOption { why: "$flag needs a number, not $text" } }
+    v
+}
+
+fn whole(flag: str, text: str) -> u64 fails { BadOption } {
+    std.num.parse_u64(text) catch { _ => fail BadOption { why: "$flag needs a whole number, not $text" } }
+}
+
+fn pair(flag: str, text: str) -> Buy fails { BadOption } {
+    let parts = text.split("=")
+    if parts.len() != 2 { fail BadOption { why: "$flag needs ID=NUMBER, not $text" } }
+    Buy { id: parts[0].clone(), amount: number(flag, parts[1])? }
+}
+
+pub fn options(args: Vec<str>) -> Options fails { BadOption } {
+    let file = ""
+    let sell = "BR.map-ma"
+    let buys: Vec<Buy> = []
+    let shocks: Vec<Buy> = []
+    let fixed: Option<Price> = .None
+    let other = 250.0
+    let months: Months = 12
+    let tonnes = Tonnes(10000.0)
+    let runs: Runs = 100000
+    let seed: u64 = 1
+    if args.len() % 2 != 0 { fail BadOption { why: "every option needs a value" } }
+    for i in 0..(args.len() / 2) {
+        let flag = args[i * 2].clone()
+        let v = args[i * 2 + 1].clone()
+        match flag {
+            "--file" => { file = v }
+            "--sell" => { sell = v }
+            "--buy" => { buys.push(pair(flag, v)?) }
+            "--shock" => { shocks.push(pair(flag, v)?) }
+            "--price" => {
+                fixed = Price.check(number(flag, v)?)
+                if fixed.is_none() { fail BadOption { why: "--price must be above zero" } }
+            }
+            "--other" => {
+                other = number(flag, v)?
+                if other < 0.0 || other > 1.0e9 { fail BadOption { why: "--other must be zero or more" } }
+            }
+            "--months" => {
+                let .Some(m) = Months.check(whole(flag, v)?) else { fail BadOption { why: "--months must be 1 to 60" } }
+                months = m
+            }
+            "--tonnes" => {
+                let .Some(t) = Tonnes.check(number(flag, v)?) else { fail BadOption { why: "--tonnes must be above zero, at most 100 million" } }
+                tonnes = t
+            }
+            "--runs" => {
+                let .Some(r) = Runs.check(whole(flag, v)?) else { fail BadOption { why: "--runs must be 100 to 5000000" } }
+                runs = r
+            }
+            "--seed" => { seed = whole(flag, v)? }
+            _ => fail BadOption { why: "unknown option $flag" }
+        }
+    }
+    if file.is_empty() { fail BadOption { why: "--file is missing" } }
+    if buys.len() == 0 {
+        buys.push(Buy { id: "BR.sulphur", amount: 0.48 })
+        buys.push(Buy { id: "BR.ammonia", amount: 0.134 })
+    }
+    if buys.len() > 7 { fail BadOption { why: "at most 7 inputs" } }
+    let uses: Vec<Use> = []
+    for i in 0..buys.len() {
+        let .Some(u) = Use.check(buys[i].amount) else { fail BadOption { why: "--buy ${buys[i].id} must be 0 to 10 tonnes" } }
+        if buys[i].id == sell { fail BadOption { why: "$sell is both sold and bought" } }
+        for j in 0..i { if buys[j].id == buys[i].id { fail BadOption { why: "${buys[i].id} is bought twice" } } }
+        uses.push(u)
+    }
+    Options { file, sell, buys, shocks, contract: Contract { months, tonnes, fixed, uses, other }, runs, seed }
+}
+
+pub fn market(all: Vec<Series>, shocks: Vec<Buy>) -> Market fails { BadData, BadOption } {
+    let factors: Vec<Factor> = []
+    let jumps: Vec<Jump> = []
+    let end = last(all[0]).month
+    for s in all {
+        if s.unit != all[0].unit { fail BadData { why: "${s.id} is in ${s.unit}, ${all[0].id} in ${all[0].unit}; nothing is converted" } }
+        if last(s).month != end {
+            fail BadData { why: "${s.id} ends in ${month_name(last(s).month)}, ${all[0].id} in ${month_name(end)}; use series that end together" }
+        }
+        let jump = Jump(0.0)
+        for k in shocks {
+            if k.id == s.id {
+                let .Some(j) = Jump.check(k.amount / 100.0) else { fail BadOption { why: "--shock ${k.id} must be above -100, at most 1000" } }
+                jump = j
+            }
+        }
+        jumps.push(jump)
+        factors.push(factor(s)?)
+    }
+    for k in shocks {
+        let known = false
+        for s in all { if s.id == k.id { known = true } }
+        if !known { fail BadOption { why: "--shock ${k.id} is not in this contract" } }
+    }
+    let chol = cholesky(correlation(factors)?, factors.len())?
+    Market { factors, chol, jumps }
+}
+
+/// 1234567.8 as "1,234,567.8".
+pub fn money(x: f64, decimals: u64) -> str {
+    let text = std.text.fmt_f64_fixed(std.f64.abs(x), decimals)
+    let whole_len = text.find(".") ?? text.len()
+    let out = if x < 0.0 { "-" } else { "" }
+    for i in 0..whole_len {
+        if i > 0 && (whole_len - i) % 3 == 0 { out.push(",") }
+        out.push(text[i..i + 1])
+    }
+    out.push(text[whole_len..text.len()])
+    out
+}
+
+fn pct(x: f64) -> str { "${std.text.fmt_f64_fixed(x * 100.0, 1)}%" }
+
+fn line(label: str, v: f64, volume: f64) -> str {
+    "  $label ${money(v / 1.0e6, 2)} million   (${money(v / volume, 0)} per tonne)\n"
+}
+
+pub fn report(o: Options, all: Vec<Series>, m: Market, rows: Vec<f64>) -> str {
+    let c = o.contract
+    let width = row_width(m)
+    let months: u64 = c.months
+    let tonnes: f64 = c.tonnes
+    let runs: u64 = o.runs
+    let volume = tonnes * months.to_f64()
+    let s = "CONTRACT RISK   prices up to ${month_name(last(all[0]).month)}\n\n"
+    s.push("Sell ${money(tonnes, 0)} t a month for $months months: ${all[0].name}\n")
+    match c.fixed {
+        .Some(p) => { let v: f64 = p; s.push("  at a fixed ${money(v, 2)} ${all[0].unit}\n") }
+        .None => s.push("  at the market price of each month\n")
+    }
+    for i in 1..all.len() {
+        let u: f64 = c.uses[i - 1]
+        s.push("Buy ${std.text.fmt_f64_fixed(u, 3)} t per tonne sold: ${all[i].name}\n")
+    }
+    s.push("Other costs: ${money(c.other, 2)} ${all[0].unit}\n")
+    s.push("Tonnes used and other costs are assumptions to replace with your own, not data.\n\n")
+
+    s.push("PRICES (${all[0].unit})\n")
+    for i in 0..all.len() {
+        let f = m.factors[i]
+        let start: f64 = f.start
+        let jump: f64 = m.jumps[i]
+        let end = column(rows, width, i + 1)
+        let r = record(all[i], 60)
+        s.push("  ${all[i].id}: ${money(start, 2)} today")
+        if jump != 0.0 { s.push(", starts at ${money(start * (1.0 + jump), 2)} after the shock") }
+        s.push("; month $months between ${money(percentile(end, 5), 0)} and ${money(percentile(end, 95), 0)} in 90% of scenarios\n")
+        s.push("    typical monthly swing ${pct(std.f64.sqrt(f.variance))} now, ${pct(std.f64.sqrt(f.long_run))} on average since ${month_name(all[i].obs[0].month)}\n")
+        if r.tried > 0 {
+            s.push("    record: the one-month 90% band held ${r.held} of ${r.tried} past months (${pct(r.held.to_f64() / r.tried.to_f64())})\n")
+        }
+    }
+
+    let total = column(rows, width, 0)
+    s.push("\nMARGIN over the contract, ${money(runs.to_f64(), 0)} scenarios, seed ${o.seed}\n")
+    s.push(line("Average:              ", mean(total), volume))
+    s.push(line("Middle scenario:      ", percentile(total, 50), volume))
+    s.push(line("Bad (5th percentile): ", percentile(total, 5), volume))
+    s.push(line("Good (95th):          ", percentile(total, 95), volume))
+    s.push(line("Average of worst 5%:  ", worst(total), volume))
+    s.push("  Scenarios that lose money: ${pct(losing(total))}\n\n")
+    s.push("NEGOTIATION\n  Lowest fixed price that loses money in at most 5% of scenarios: ${money(safe_price(rows, width), 2)} ${all[0].unit}\n\n")
+    s.push("Method and limits: specs/G13-contract-risk.md. Not a price, not investment advice.\n")
+    s
+}
+
+pub fn run(args: Vec<str>) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { BadOption, BadData, std.sys.IoError, std.Malformed, std.json.Bad } {
+    let o = options(args)?
+    let raw = std.json.decode<Vec<RawSeries>>(std.sys.Fs.read_text(o.file)?)?
+    let all: Vec<Series> = [pick(raw, o.sell)?]
+    for b in o.buys { all.push(pick(raw, b.id)?) }
+    let m = market(all, o.shocks)?
+    let rows = simulate(m, o.contract, o.runs, o.seed)
+    report(o, all, m, rows)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() == 0 || args[0] == "--help" {
+        std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => return 1 }
+        return 0
+    }
+    try {
+        let text = provide { std.tasks.PoolTasks } { run(args)? }
+        std.sys.Stdio.write_out(text)?
+        0
+    } catch {
+        BadOption { why } => { std.sys.Stdio.eprintln("Option error: $why. Run with --help."); 2 },
+        BadData { why } => { std.sys.Stdio.eprintln("Data error: $why."); 3 },
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("Cannot read or write $path."); 1 },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("Data error: the file is not text."); 3 },
+        std.json.Bad { .. } => { std.sys.Stdio.eprintln("Data error: the file is not a PriceWatch series file."); 3 },
+    }
+}

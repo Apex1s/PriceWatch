@@ -1,0 +1,273 @@
+/// Games between seller and buyer. Method: specs/G13, sections 4 and 5.
+namespace sim
+
+// 1. The negotiation: which fixed prices suit both sides?
+
+/// Fixed prices that beat the market price for each side. A deal exists when `seller <= buyer`.
+@derive(Copy)
+pub struct Zone { seller: f64, buyer: f64 }
+
+/// What an uncertain result is worth to someone who gives the worst 5% a weight of `care`.
+pub fn worth(xs: Vec<f64>, care: f64) -> f64 { (1.0 - care) * mean(xs) + care * worst(sorted(xs)) }
+
+/// `passed_on`: the share of price moves that the buyer passes on to customers.
+pub fn zone(a: Averages, seller_care: Share, buyer_care: Share, passed_on: Share) -> Zone {
+    let s: f64 = seller_care
+    let b: f64 = buyer_care
+    let on: f64 = passed_on
+    let floating: Vec<f64> = []
+    let costs: Vec<f64> = []
+    let income: Vec<f64> = []
+    let exposed: Vec<f64> = []
+    for r in 0..a.price.len() {
+        floating.push(a.price[r] - a.cost[r])
+        costs.push(-a.cost[r])
+        income.push(on * a.price[r])
+        exposed.push((on - 1.0) * a.price[r])
+    }
+    // Adding a fixed amount to a result adds the same amount to its worth, so each limit is a difference.
+    Zone { seller: worth(floating, s) - worth(costs, s), buyer: worth(income, b) - worth(exposed, b) }
+}
+
+// 2. The walk-away game: each month the buyer stays, or pays the penalty and buys at the market price.
+
+@derive(Copy)
+pub struct Exit {
+    /// Penalty for each tonne not taken, as a share of the contract price.
+    penalty: Share,
+    /// What changing supplier costs the buyer, per tonne.
+    switching: Cost,
+    /// What finding another customer costs the seller, per tonne.
+    resale: Cost,
+}
+
+pub const NEVER: u64 = 1000000
+/// Fewest practice scenarios in which leaving must pay before it is considered in a month.
+pub const ENOUGH: u64 = 50
+
+/// The buyer's best rule: in month `m`, leave when the advantage of doing so is above `cut[m]` dollars a tonne that month.
+/// Advantage: contract price, less the market price, the penalty and the cost of switching.
+/// `ahead[m]`: average market price over the rest of the contract, as a share of the price at the moment of leaving.
+pub struct Rule { cut: Vec<f64>, ahead: Vec<f64> }
+
+pub const TOO_FAR: f64 = 1.0e18
+
+fn advantage(due: f64, market: f64, e: Exit) -> f64 {
+    let penalty: f64 = e.penalty
+    let switching: f64 = e.switching
+    due * (1.0 - penalty) - switching - market
+}
+
+@derive(Copy)
+struct Case { now: f64, price: f64, gain: f64, rest: f64 }
+
+/// Works backwards from the last month. While the advantage is below zero, waiting a month always beats leaving now.
+/// Above zero, the best cut-off is the one that gives the buyer the largest total gain over all practice scenarios.
+/// A cut-off is never below that of the following month: the more months are left, the more waiting is worth.
+/// `due`: the contract price, one row of months per scenario.
+pub fn learn(due: Vec<f64>, sims: Vec<f64>, n: u64, months: u64, e: Exit) -> Rule {
+    let cut: Vec<f64> = Vec.filled(months, TOO_FAR)
+    let ahead: Vec<f64> = Vec.filled(months, 1.0)
+    let size = months * n
+    let runs = sims.len() / size
+    // Per tonne a month: the gain from leaving now, the gain from the rule in later months, the sum of prices to the end.
+    let out: Vec<f64> = Vec.filled(runs, 0.0)
+    let later: Vec<f64> = Vec.filled(runs, 0.0)
+    let sum: Vec<f64> = Vec.filled(runs, 0.0)
+    let least = 0.0
+    for back in 0..months {
+        let m = months - 1 - back
+        let left = (back + 1).to_f64()
+        let cases: Vec<Case> = []
+        for r in 0..runs {
+            let price = sims[r * size + m * n]
+            let now = advantage(due[r * months + m], price, e)
+            sum[r] = sum[r] + price
+            out[r] = out[r] + now
+            if now > least { cases.push(Case { now, price, gain: out[r] - later[r], rest: sum[r] / left }) }
+        }
+        let best_cut = TOO_FAR
+        if back == 0 {
+            best_cut = 0.0
+        } else {
+            cases.sort_by { a, b => if a.now > b.now { .Less } else if a.now < b.now { .Greater } else { .Equal } }
+            let total = 0.0
+            let best = 0.0
+            for i in 0..cases.len() {
+                total += cases[i].gain
+                if i + 1 >= ENOUGH && total > best {
+                    best = total
+                    best_cut = if i + 1 < cases.len() { (cases[i].now + cases[i + 1].now) / 2.0 } else { least }
+                }
+            }
+        }
+        cut[m] = best_cut
+        if best_cut < TOO_FAR { least = best_cut }
+        let rest = 0.0
+        let price = 0.0
+        for k in cases {
+            if k.now > best_cut {
+                rest += k.rest
+                price += k.price
+            }
+        }
+        if price > 0.0 { ahead[m] = rest / price }
+        for r in 0..runs { if advantage(due[r * months + m], sims[r * size + m * n], e) > best_cut { later[r] = out[r] } }
+    }
+    Rule { cut, ahead }
+}
+
+/// The month in which the buyer's best move is to leave, or NEVER.
+pub fn leaves(rule: Rule, due: [f64], path: [f64], n: u64, e: Exit) -> u64 {
+    for m in 0..due.len() { if advantage(due[m], path[m * n], e) > rule.cut[m] { return m } }
+    NEVER
+}
+
+/// At a fixed price: the market price below which the threat to leave is real in month `m`. 0 if no simulated price is low enough.
+pub fn below(rule: Rule, price: Price, m: u64, e: Exit) -> f64 {
+    let p: f64 = price
+    std.num.max(advantage(p, 0.0, e) - rule.cut[m], 0.0)
+}
+
+/// The seller's total margin in each scenario, for three ways the story can go.
+pub struct Story { kept: Vec<f64>, left: Vec<f64>, agreed: Vec<f64>, gone: u64, offer: f64, buyer_gain: f64 }
+
+/// Plays the rule on scenarios it was not learned from.
+/// `kept`: the buyer stays to the end. `left`: the buyer leaves when it pays; the seller keeps the penalty and resells.
+/// `agreed`: at that moment the seller offers the lowest fixed price that the buyer accepts instead of leaving, once, until the end.
+pub fn play(c: Contract, rule: Rule, due: Vec<f64>, sims: Vec<f64>, n: u64, e: Exit) -> Story {
+    let months: u64 = c.months
+    let tonnes: f64 = c.tonnes
+    let penalty: f64 = e.penalty
+    let switching: f64 = e.switching
+    let resale: f64 = e.resale
+    let size = months * n
+    let kept: Vec<f64> = []
+    let left: Vec<f64> = []
+    let agreed: Vec<f64> = []
+    let gone: u64 = 0
+    let offers = 0.0
+    let gains = 0.0
+    for r in 0..(sims.len() / size) {
+        let path = sims.view_of()[r * size..(r + 1) * size]
+        let owed = due.view_of()[r * months..(r + 1) * months]
+        let at = leaves(rule, owed, path, n, e)
+        let offer = 0.0
+        if at != NEVER {
+            offer = std.num.min(rule.ahead[at] * path[at * n] + owed[at] * penalty + switching, owed[at])
+            gone += 1
+            offers += offer
+        }
+        let a = 0.0
+        let b = 0.0
+        let d = 0.0
+        for m in 0..months {
+            let cost = cost_at(c, path, n, m)
+            a += owed[m] - cost
+            if at != NEVER && m >= at {
+                b += path[m * n] - resale + owed[m] * penalty - cost
+                d += offer - cost
+                gains += advantage(owed[m], path[m * n], e)
+            } else {
+                b += owed[m] - cost
+                d += owed[m] - cost
+            }
+        }
+        kept.push(tonnes * a)
+        left.push(tonnes * b)
+        agreed.push(tonnes * d)
+    }
+    let runs = kept.len().to_f64()
+    Story { kept, left, agreed, gone, offer: if gone > 0 { offers / gone.to_f64() } else { 0.0 }, buyer_gain: tonnes * gains / runs }
+}
+
+/// The smallest penalty, in whole percent, at which leaving is the buyer's best move in at most 5% of scenarios.
+pub fn enough_penalty(due: Vec<f64>, practice: Vec<f64>, sims: Vec<f64>, n: u64, months: u64, e: Exit) -> u64 {
+    let size = months * n
+    let runs = sims.len() / size
+    let low: u64 = 0
+    let high: u64 = 100
+    while low < high {
+        let mid = (low + high) / 2
+        let x = Exit { penalty: Share(mid.to_f64() / 100.0), switching: e.switching, resale: e.resale }
+        let rule = learn(due, practice, n, months, x)
+        let gone: u64 = 0
+        for r in 0..runs {
+            if leaves(rule, due.view_of()[r * months..(r + 1) * months], sims.view_of()[r * size..(r + 1) * size], n, x) != NEVER { gone += 1 }
+        }
+        if gone * 20 <= runs { high = mid } else { low = mid + 1 }
+    }
+    low
+}
+
+// 3. Three ways to set the contract price, month by month.
+
+/// The same price every month.
+pub fn fixed_price(price: Price, months: u64, runs: u64) -> Vec<f64> {
+    let p: f64 = price
+    Vec.filled(months * runs, p)
+}
+
+/// Starts at `price` and follows the cost of the inputs, tonne for tonne, up and down. Never below zero.
+pub fn cost_linked(price: Price, c: Contract, sims: Vec<f64>, n: u64, start: [f64]) -> Vec<f64> {
+    let months: u64 = c.months
+    let size = months * n
+    let p: f64 = price
+    let base = cost_at(c, start, n, 0)
+    let out: Vec<f64> = []
+    for r in 0..(sims.len() / size) {
+        for m in 0..months { out.push(std.num.max(p + cost_at(c, sims.view_of()[r * size..(r + 1) * size], n, m) - base, 0.0)) }
+    }
+    out
+}
+
+/// The market price, but never below `floor` nor above `ceiling`.
+pub fn market_between(floor: f64, ceiling: f64, sims: Vec<f64>, n: u64) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for i in 0..(sims.len() / n) { out.push(std.num.min(std.num.max(sims[i * n], floor), ceiling)) }
+    out
+}
+
+/// The ceiling that pays for the floor: with both, the average price equals the average market price.
+/// None when the floor is not below the average market price: then no ceiling can pay for it.
+pub fn fair_ceiling(floor: Price, sims: Vec<f64>, n: u64) -> Option<f64> {
+    let f: f64 = floor
+    let count = sims.len() / n
+    let target = 0.0
+    let high = f
+    for i in 0..count {
+        target += sims[i * n]
+        high = std.num.max(high, sims[i * n])
+    }
+    if !(f < target / count.to_f64()) { return .None }
+    let low = f
+    for _ in 0..50 {
+        let mid = (low + high) / 2.0
+        let t = 0.0
+        for i in 0..count { t += std.num.min(std.num.max(sims[i * n], f), mid) }
+        if t < target { low = mid } else { high = mid }
+    }
+    .Some(high)
+}
+
+/// How much of the uncertainty of the cost comes from input `k`. The shares of all inputs add up to one.
+pub fn cost_driver(c: Contract, a: Averages, sims: Vec<f64>, n: u64, k: u64) -> f64 {
+    let months: u64 = c.months
+    let size = months * n
+    let u: f64 = c.uses[k]
+    let part: Vec<f64> = []
+    for r in 0..a.cost.len() {
+        let t = 0.0
+        for m in 0..months { t += u * sims[r * size + m * n + k + 1] }
+        part.push(t / months.to_f64())
+    }
+    let mp = mean(part)
+    let mc = mean(a.cost)
+    let both = 0.0
+    let own = 0.0
+    for r in 0..part.len() {
+        both += (part[r] - mp) * (a.cost[r] - mc)
+        own += (a.cost[r] - mc) * (a.cost[r] - mc)
+    }
+    if own > 0.0 { both / own } else { 0.0 }
+}

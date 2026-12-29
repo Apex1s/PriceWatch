@@ -15,10 +15,6 @@ fn made_up(id: str, n: u64, swing: f64, seed: u64) -> Series {
     Series { id: id.clone(), name: id.clone(), unit: "$/t", obs }
 }
 
-fn flat(p: f64) -> Factor {
-    Factor { start: Price(p), g: garch(0.0, 0.0, 0.0), variance: 0.0, long_run: 0.0, shocks: [] }
-}
-
 fn why(json: str, id: str) -> str {
     try {
         let _ = pick(std.json.decode<Vec<RawSeries>>(json)?, id)?
@@ -59,76 +55,114 @@ test "a gap gives no monthly change" {
     assert close(c[1].value, std.f64.ln(0.5), 1.0e-12)
 }
 
-test "steady prices: margin is plain arithmetic" {
-    let m = Market { factors: [flat(1000.0), flat(500.0), flat(400.0)], chol: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0], jumps: [Jump(0.0), Jump(0.2), Jump(0.0)] }
-    let c = Contract { months: 12, tonnes: Tonnes(100.0), fixed: .None, uses: [Use(0.5), Use(0.25)], other: 200.0 }
-    let out: Vec<f64> = Vec.filled(5, 0.0)
-    scenario(m, c, 1, 0, mut out)
-    // 12 x 100 x (1000 - 0.5 x 600 - 0.25 x 400 - 200)
-    assert close(out[0], 480000.0, 1.0e-6) && close(out[2], 600.0, 1.0e-9) && close(out[4], 600.0, 1.0e-9)
-    let d = Contract { months: 12, tonnes: Tonnes(100.0), fixed: .Some(Price(900.0)), uses: [Use(0.5), Use(0.25)], other: 200.0 }
-    scenario(m, d, 1, 0, mut out)
-    assert close(out[0], 360000.0, 1.0e-6)
+test "money is written with separators" {
+    assert money(1234567.8, 1) == "1,234,567.8" && money(-27.5, 2) == "-27.50" && money(999.0, 0) == "999"
 }
 
-test "average simulated price stays at the starting price" {
-    let f = factor(made_up("a", 140, 0.08, 7))?
-    let m = Market { factors: [move f], chol: [1.0], jumps: [Jump(0.0)] }
-    let start: f64 = m.factors[0].start
-    let c = Contract { months: 12, tonnes: Tonnes(1.0), fixed: .None, uses: [], other: 0.0 }
-    provide { std.tasks.PoolTasks } {
-        let rows = simulate(m, c, 20000, 3)
-        assert close(mean(column(rows, 3, 1)) / start, 1.0, 0.02)
-        assert close(mean(column(rows, 3, 0)) / (12.0 * start), 1.0, 0.02)
-    }
+fn never_leave() -> Exit { Exit { penalty: Share(1.0), switching: Cost(0.0), resale: Cost(0.0) } }
+
+fn terms(months: Months, uses: Vec<Use>, other: f64) -> Contract {
+    Contract { months, tonnes: Tonnes(100.0), uses: uses.clone(), other: Cost(other) }
 }
 
-test "same seed, same result, whatever the split between threads" {
-    let a = factor(made_up("a", 140, 0.08, 7))?
-    let b = factor(made_up("b", 140, 0.12, 8))?
-    let fs: Vec<Factor> = [move a, move b]
-    let chol = cholesky(correlation(fs)?, 2)?
-    let m = Market { factors: move fs, chol, jumps: [Jump(0.0), Jump(0.0)] }
-    let c = Contract { months: 6, tonnes: Tonnes(1.0), fixed: .None, uses: [Use(0.5)], other: 0.0 }
-    provide { std.tasks.PoolTasks } {
-        let rows = simulate(m, c, 1200, 9)
-        assert rows == simulate(m, c, 1200, 9)
-        assert rows != simulate(m, c, 1200, 10)
-        let one: Vec<f64> = Vec.filled(4, 0.0)
-        for k in 0..1200 {
-            scenario(m, c, 9, k, mut one)
-            assert one[0] == rows[k * 4] && one[2] == rows[k * 4 + 2]
+/// Independent monthly normal changes of size `swing`, average price constant: the case with a known exact answer.
+fn textbook(start: f64, months: u64, runs: u64, swing: f64, seed: u64) -> Vec<f64> {
+    let rng = std.rand.seeded(seed)
+    let out: Vec<f64> = []
+    for _ in 0..runs {
+        let p = start
+        for _ in 0..months {
+            p = p * std.f64.exp(swing * rng.normal() - swing * swing / 2.0)
+            out.push(p)
         }
     }
+    out
 }
 
-test "the fit finds the size of the swings, and the record is close to 90%" {
-    let s = made_up("a", 600, 0.08, 11)
-    let f = factor(s)?
-    assert close(std.f64.sqrt(f.long_run), 0.08, 0.008)
-    let r = record(s, 300)
-    assert r.tried == 299 && r.held.to_f64() / 299.0 > 0.84 && r.held.to_f64() / 299.0 < 0.95
+test "steady prices: margin is plain arithmetic" {
+    let c = terms(2, [Use(0.5), Use(0.25)], 200.0)
+    let sims: Vec<f64> = [1000.0, 600.0, 400.0, 1000.0, 600.0, 400.0]
+    let a = averages(c, sims, 3)
+    assert a.price[0] == 1000.0 && close(a.cost[0], 600.0, 1.0e-9)
+    let rule = Rule { cut: [TOO_FAR, TOO_FAR], ahead: [1.0, 1.0] }
+    let s = play(c, rule, [900.0, 900.0], sims, 3, never_leave())
+    // 2 x 100 x (900 - 0.5 x 600 - 0.25 x 400 - 200)
+    assert close(s.kept[0], 60000.0, 1.0e-6) && s.left[0] == s.kept[0] && s.agreed[0] == s.kept[0] && s.gone == 0
 }
 
-test "volatility that comes in waves is recognised" {
-    let rng = std.rand.seeded(5)
-    let truth = garch(0.01, 0.3, 0.6)
-    let h = 0.01
-    let xs: Vec<Change> = []
-    for i in 0..3000 {
-        let x = std.f64.sqrt(h) * rng.normal()
-        xs.push(Change { month: i.to_i64(), value: x })
-        h = truth.omega + truth.alpha * x * x + truth.beta * h
+test "leaving and renegotiating, worked out by hand" {
+    let c = terms(3, [], 500.0)
+    let sims: Vec<f64> = [950.0, 700.0, 800.0]
+    let e = Exit { penalty: Share(0.1), switching: Cost(20.0), resale: Cost(30.0) }
+    let rule = Rule { cut: [130.0, 130.0, 0.0], ahead: [1.0, 1.0, 1.0] }
+    let s = play(c, rule, [1000.0, 1000.0, 1000.0], sims, 1, e)
+    assert close(below(rule, Price(1000.0), 1, e), 750.0, 1.0e-9)
+    assert s.gone == 1
+    // Kept: 3 x 500. Left in month 2: 500 + (700 - 30 + 100 - 500) + (800 - 30 + 100 - 500).
+    assert close(s.kept[0], 150000.0, 1.0e-6) && close(s.left[0], 114000.0, 1.0e-6)
+    // Offer: 700 + 100 + 20 = 820. Agreed: 500 + 2 x 320. The buyer gains (880 - 700) + (880 - 800).
+    assert close(s.offer, 820.0, 1.0e-9) && close(s.agreed[0], 114000.0, 1.0e-6) && close(s.buyer_gain, 26000.0, 1.0e-6)
+}
+
+test "the walk-away game matches the exact solution" {
+    // Start 1000, price 1100, penalty 5%, 12 months, swings of 10%. Exact values from a fine-grid calculation in Python.
+    let e = Exit { penalty: Share(0.05), switching: Cost(0.0), resale: Cost(0.0) }
+    let due = fixed_price(Price(1100.0), 12, 20000)
+    let rule = learn(due, textbook(1000.0, 12, 20000, 0.1, 1), 1, 12, e)
+    let c = Contract { months: 12, tonnes: Tonnes(1.0), uses: [], other: Cost(0.0) }
+    let s = play(c, rule, due, textbook(1000.0, 12, 20000, 0.1, 2), 1, e)
+    assert close(s.buyer_gain, 1239.17, 25.0)
+    assert close(below(rule, Price(1100.0), 11, e), 1045.0, 1.0e-6)
+    assert close(below(rule, Price(1100.0), 8, e), 977.7, 30.0) && close(below(rule, Price(1100.0), 5, e), 937.4, 30.0) && close(below(rule, Price(1100.0), 2, e), 907.2, 35.0)
+    // Without costs of leaving, what the buyer gains is exactly what the seller loses.
+    assert close(mean(s.kept) - mean(s.left), s.buyer_gain, 1.0e-6)
+}
+
+test "average simulated price stays at the starting price, every month" {
+    let all: Vec<Series> = [made_up("a", 140, 0.08, 7), made_up("b", 140, 0.12, 8)]
+    let sims = paths_here(history(all)?, [1000.0, 500.0], 12, 2000, 3)
+    for m in 0..12 {
+        let a = 0.0
+        let b = 0.0
+        for r in 0..2000 {
+            a += sims[r * 24 + m * 2]
+            b += sims[r * 24 + m * 2 + 1]
+        }
+        assert close(a / 2000.0, 1000.0, 1.0e-6) && close(b / 2000.0, 500.0, 1.0e-6)
     }
-    let g = fit(xs)
-    assert close(g.alpha, 0.3, 0.08) && close(g.beta, 0.6, 0.12)
 }
 
-test "links between series" {
-    let l = cholesky([1.0, 0.6, 0.6, 1.0], 2)?
-    assert close(l[2], 0.6, 1.0e-12) && close(l[3], 0.8, 1.0e-12) && l[1] == 0.0
-    let same = try { let _ = cholesky([1.0, 1.0, 1.0, 1.0], 2)?; false } catch { BadData { .. } => true }
-    assert same
+test "same seed, same result, on one thread or many" {
+    let all: Vec<Series> = [made_up("a", 140, 0.08, 7), made_up("b", 140, 0.12, 8)]
+    let h = history(all)?
+    provide { std.tasks.PoolTasks } {
+        let many = paths(h, [1000.0, 500.0], 6, 1200, 9)
+        assert many == paths_here(h, [1000.0, 500.0], 6, 1200, 9)
+        assert many != paths_here(h, [1000.0, 500.0], 6, 1200, 10)
+    }
+}
+
+test "too little shared history is refused" {
+    let short = try { let _ = history([made_up("a", 60, 0.08, 1)])?; false } catch { BadData { .. } => true }
+    assert short
+    assert months_in(history([made_up("a", 61, 0.08, 1)])?) == 60
+}
+
+test "the record tries every month that has a known future" {
+    let r = record(made_up("a", 100, 0.08, 4), 12)
+    // 99 changes: the first test needs 60 of them and the last needs 12 more months.
+    assert r.tried == 28 && r.held + r.over <= r.tried && r.held >= 20
+}
+
+test "negotiation: with nobody minding risk, only today's average price suits both" {
+    let a = Averages { price: [900.0, 1100.0, 1000.0], cost: [500.0, 700.0, 600.0] }
+    let z = zone(a, Share(0.0), Share(0.0), Share(0.0))
+    assert close(z.seller, 1000.0, 1.0e-9) && close(z.buyer, 1000.0, 1.0e-9)
+    // A buyer who fears the worst case pays up to it. A seller whose costs follow his price asks for more than 1000.
+    let f = zone(a, Share(1.0), Share(1.0), Share(0.0))
+    assert close(f.buyer, 1100.0, 1.0e-9) && close(f.seller, 1100.0, 1.0e-9)
+    // A buyer who passes every move on to customers has no reason to pay more.
+    assert zone(a, Share(0.0), Share(1.0), Share(1.0)).buyer <= 1000.0
 }
 
 test "percentiles use the nearest rank" {
@@ -139,74 +173,80 @@ test "percentiles use the nearest rank" {
     assert close(losing(xs), 0.09, 1.0e-12)
 }
 
-test "options outside their limits are refused" {
-    assert !refused(["--file", "x"])
+const COSTS: [str; 6] = ["--file", "x", "--buy", "BR.sulphur=0.5", "--other", "100"]
+
+fn with(flag: str, value: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for c in COSTS { out.push(c.clone()) }
+    out.push(flag.clone())
+    out.push(value.clone())
+    out
+}
+
+test "options outside their limits are refused, and costs are never assumed" {
+    assert !refused(with("--months", "12"))
     assert refused([])
-    assert refused(["--file", "x", "--months", "0"])
-    assert refused(["--file", "x", "--months", "61"])
-    assert refused(["--file", "x", "--tonnes", "-5"])
-    assert refused(["--file", "x", "--price", "0"])
-    assert refused(["--file", "x", "--runs", "99"])
-    assert refused(["--file", "x", "--buy", "BR.sulphur=-1"])
-    assert refused(["--file", "x", "--buy", "BR.map-ma=1"])
-    assert refused(["--file", "x", "--weather", "1"])
-    assert refused(["--file", "x", "--seed"])
+    assert refused(["--file", "x"])
+    assert refused(["--file", "x", "--buy", "BR.sulphur=0.5"])
+    assert refused(["--file", "x", "--other", "100"])
+    assert refused(with("--months", "0")) && refused(with("--months", "13"))
+    assert refused(with("--tonnes", "-5")) && refused(with("--price", "0")) && refused(with("--runs", "999"))
+    assert refused(with("--penalty", "101")) && refused(with("--resale", "-1")) && refused(with("--buyer-care", "-1"))
+    assert refused(with("--buy", "BR.ammonia=-1")) && refused(with("--buy", "BR.map-ma=1")) && refused(with("--buy", "BR.sulphur=1"))
+    assert refused(with("--weather", "1"))
 }
 
-test "series that end apart, or a shock outside the contract, are refused" {
+test "series that end apart, or a price for an unknown series, are refused" {
     let a = made_up("a", 100, 0.08, 1)
-    let b = made_up("b", 99, 0.08, 2)
-    let apart = try { let _ = market([a.clone(), move b], [])?; false } catch { BadData { .. } => true, BadOption { .. } => false }
+    let apart = try { aligned([a.clone(), made_up("b", 99, 0.08, 2)])?; false } catch { BadData { .. } => true }
     assert apart
-    let stray = try { let _ = market([move a], [Buy { id: "zz", amount: 10.0 }])?; false } catch { BadData { .. } => false, BadOption { .. } => true }
+    let stray = try { let _ = starting([a.clone()], [Buy { id: "zz", amount: 10.0 }])?; false } catch { BadOption { .. } => true }
     assert stray
-}
-
-test "money is written with separators" {
-    assert money(1234567.8, 1) == "1,234,567.8" && money(-27.5, 2) == "-27.50" && money(999.0, 0) == "999"
+    assert starting([a.clone()], [Buy { id: "a", amount: 10.0 }])?[0] == 10.0
 }
 
 // Generated contracts: Blood draws the terms, and shrinks any failure to its smallest case.
 
-fn drawn(mut t: std.Tape, fixed: Option<Price>) -> Contract {
-    Contract {
-        months: Months(t.pick(24) + 1),
-        tonnes: Tonnes(t.pick(50000).to_f64() + 1.0),
-        fixed,
-        uses: [Use(t.pick(100).to_f64() / 50.0)],
-        other: t.pick(400).to_f64(),
+test "any contract: rules that must always hold" (seed: u64, mut t: std.Tape) {
+    let all: Vec<Series> = [made_up("a", 80, 0.01 + t.pick(15).to_f64() / 100.0, t.pick(1000)), made_up("b", 80, 0.01 + t.pick(15).to_f64() / 100.0, t.pick(1000) + 1000)]
+    let h = history(all)?
+    let length = t.pick(12) + 1
+    let c = Contract { months: Months(length), tonnes: Tonnes(t.pick(50000).to_f64() + 1.0), uses: [Use(t.pick(100).to_f64() / 100.0)], other: Cost(t.pick(400).to_f64()) }
+    let e = Exit { penalty: Share(t.pick(50).to_f64() / 100.0), switching: Cost(t.pick(50).to_f64()), resale: Cost(t.pick(50).to_f64()) }
+    let price = Price(700.0 + t.pick(600).to_f64())
+    let sims = paths_here(h, [1000.0, 500.0], length, 1000, seed)
+    let a = averages(c, sims, 2)
+    let due = fixed_price(price, length, 1000)
+    let rule = learn(due, sims, 2, length, e)
+    let s = play(c, rule, due, sims, 2, e)
+    let volume = c.tonnes * length.to_f64()
+    // The safe price loses in at most 5% of scenarios.
+    let safe = safe_price(a) * 1.000001
+    assert losing(play(c, rule, fixed_price(Price(safe), length, 1000), sims, 2, e).kept) <= 0.05
+    // On the scenarios the rule was learned from, following it never costs the buyer, and no cut-off passes the edge or the next one.
+    assert s.buyer_gain >= -1.0e-6 * volume
+    for m in 0..length { assert rule.cut[m] >= 0.0 && (m == 0 || rule.cut[m - 1] >= rule.cut[m]) }
+    // A price that follows costs leaves the seller the same margin in every scenario, unless it would fall below zero.
+    let linked = play(c, rule, cost_linked(Price(5000.0), c, sims, 2, [1000.0, 500.0]), sims, 2, e)
+    let flat = 5000.0 - cost_at(c, [1000.0, 500.0], 2, 0)
+    for x in linked.kept { assert close(x / volume, flat, 1.0e-6) }
+    // Floor and ceiling hold in every month, and together they are worth nothing on average.
+    let floor = Price(500.0 + t.pick(490).to_f64())
+    assert !fair_ceiling(floor, sims, 2).is_none()
+    if fair_ceiling(floor, sims, 2) is .Some(top) {
+        let f: f64 = floor
+        let band = market_between(f, top, sims, 2)
+        for x in band { assert x >= f && x <= top }
+        assert close(mean(band), 1000.0, 0.01)
     }
+    // Each side can only want more protection, never less, as it minds risk more.
+    assert zone(a, Share(0.0), Share(0.9), Share(0.0)).buyer >= zone(a, Share(0.0), Share(0.1), Share(0.0)).buyer
 }
 
-fn drawn_market(mut t: std.Tape, jump: f64) -> Market fails { BadData } {
-    let a = factor(made_up("a", 60, 0.01 + t.pick(20).to_f64() / 100.0, t.pick(1000)))?
-    let b = factor(made_up("b", 60, 0.01 + t.pick(20).to_f64() / 100.0, t.pick(1000) + 1000))?
-    let fs: Vec<Factor> = [move a, move b]
-    let chol = cholesky(correlation(fs)?, 2)?
-    Market { factors: move fs, chol, jumps: [Jump(0.0), Jump(jump)] }
-}
-
-test "any contract: the safe price loses in at most 5% of scenarios" (seed: u64, mut t: std.Tape) {
-    let m = drawn_market(mut t, 0.0)?
-    let c = drawn(mut t, .None)
-    provide { std.tasks.PoolTasks } {
-        let safe = safe_price(simulate(m, c, 200, seed), 4)
-        if safe > 0.0 {
-            let at = Contract { months: c.months, tonnes: c.tonnes, fixed: .Some(Price(safe * 1.000001)), uses: [c.uses[0]], other: c.other }
-            assert losing(column(simulate(m, at, 200, seed), 4, 0)) <= 0.05
-        }
-    }
-}
-
-test "any contract: dearer inputs never help, in any scenario" (seed: u64, mut t: std.Tape) {
-    let c = drawn(mut t, .None)
-    let calm = drawn_market(mut t, 0.0)?
-    let up = Market { factors: calm.factors.clone(), chol: calm.chol.clone(), jumps: [Jump(0.0), Jump(0.3)] }
-    let x: Vec<f64> = Vec.filled(4, 0.0)
-    let y: Vec<f64> = Vec.filled(4, 0.0)
-    for k in 0..100 {
-        scenario(calm, c, seed, k, mut x)
-        scenario(up, c, seed, k, mut y)
-        assert y[0] <= x[0] && y[3] >= x[3]
-    }
+test "a floor at or above the market price has no fair ceiling" {
+    assert fair_ceiling(Price(1000.0), [900.0, 1100.0], 1).is_none()
+    let c = terms(1, [Use(0.5), Use(0.5)], 100.0)
+    let sims: Vec<f64> = [1000.0, 400.0, 300.0, 1000.0, 600.0, 300.0]
+    assert close(cost_driver(c, averages(c, sims, 3), sims, 3, 0), 1.0, 1.0e-9)
+    assert close(cost_driver(c, averages(c, sims, 3), sims, 3, 1), 0.0, 1.0e-9)
 }

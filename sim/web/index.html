@@ -3,51 +3,103 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PriceWatch · Contract risk</title>
+<title>PriceWatch · Contract simulator</title>
 <link rel="stylesheet" href="risk.css">
 <script defer src="risk.js"></script>
 </head>
 <body>
-<header><div class="wrap"><a class="brand" href="https://apex1s.github.io/PriceWatch/"><i aria-hidden="true"></i>PRICEWATCH</a><span>Contract risk</span></div></header>
+<header><div class="wrap"><a class="brand" href="https://apex1s.github.io/PriceWatch/"><i aria-hidden="true"></i>PRICEWATCH</a><span>Contract simulator</span><button type="button" id="print" class="noprint">Print or save as PDF</button></div></header>
 <main class="wrap">
   <h1 id="headline" aria-live="polite">Loading the latest prices…</h1>
   <p class="soft" id="context"></p>
+  <p class="note" id="example" hidden>These are example costs, not real ones. Replace them with your own before using any result.</p>
   <div class="grid">
-    <form id="terms">
+    <form id="terms" novalidate>
+      <fieldset>
+        <legend>Your costs, per tonne of MAP sold</legend>
+        <label>Sulphur used <span class="in"><input id="us" type="number" inputmode="decimal" min="0" max="10" step="any"><b>t</b></span></label>
+        <label>Ammonia used <span class="in"><input id="ua" type="number" inputmode="decimal" min="0" max="10" step="any"><b>t</b></span></label>
+        <label>All other costs <span class="in"><input id="other" type="number" inputmode="decimal" min="0" max="100000" step="any"><b>$</b></span></label>
+        <button type="button" id="fill" class="noprint">Try with example costs</button>
+      </fieldset>
       <fieldset>
         <legend>The contract</legend>
-        <label class="check"><input type="checkbox" id="market"> Sell at each month's market price</label>
-        <label>Fixed selling price <output></output><input type="range" id="price" min="600" max="1600" step="5" value="990" data-unit="$/t"></label>
-        <label>Length <output></output><input type="range" id="months" min="1" max="36" step="1" value="12" data-unit="months"></label>
-        <label>Volume a month <output></output><input type="range" id="tonnes" min="1000" max="50000" step="1000" value="10000" data-unit="t"></label>
+        <label>Price you ask <span class="in"><input id="price" type="number" inputmode="decimal" min="1" max="100000" step="any" data-optional placeholder="none yet"><b>$/t</b></span></label>
+        <label>Length <span class="in"><input id="months" type="number" inputmode="numeric" min="1" max="12" step="1" value="12"><b>months</b></span></label>
+        <label>Volume a month <span class="in"><input id="tonnes" type="number" inputmode="decimal" min="1" max="10000000" step="any" value="10000"><b>t</b></span></label>
       </fieldset>
       <fieldset>
-        <legend>What if, tomorrow</legend>
-        <label>Sulphur moves <output></output><input type="range" id="ds" min="-50" max="100" step="5" value="0" data-unit="%"></label>
-        <label>Ammonia moves <output></output><input type="range" id="da" min="-50" max="100" step="5" value="0" data-unit="%"></label>
+        <legend>Prices today</legend>
+        <label>MAP <span class="in"><input id="p0" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
+        <label>Sulphur <span class="in"><input id="p1" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
+        <label>Ammonia <span class="in"><input id="p2" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
+        <p class="soft" id="source"></p>
       </fieldset>
       <fieldset>
-        <legend>Your costs (placeholders, set your own)</legend>
-        <label>Sulphur per tonne sold <output></output><input type="range" id="us" min="0" max="1" step="0.01" value="0.48" data-unit="t"></label>
-        <label>Ammonia per tonne sold <output></output><input type="range" id="ua" min="0" max="0.5" step="0.002" value="0.134" data-unit="t"></label>
-        <label>All other costs <output></output><input type="range" id="other" min="0" max="800" step="10" value="250" data-unit="$/t"></label>
+        <legend>If the buyer leaves early</legend>
+        <label>Penalty, share of price <span class="in"><input id="pen" type="number" inputmode="decimal" min="0" max="100" step="any" value="0"><b>%</b></span></label>
+        <label>Buyer's cost to switch <span class="in"><input id="rb" type="number" inputmode="decimal" min="0" max="100000" step="any" value="0"><b>$/t</b></span></label>
+        <label>Your cost to resell <span class="in"><input id="rs" type="number" inputmode="decimal" min="0" max="100000" step="any" value="0"><b>$/t</b></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>How each side sees risk</legend>
+        <label class="slide">Weight you give to the worst cases <output></output><input type="range" id="ws" min="0" max="100" step="5" value="0"></label>
+        <label class="slide">Weight the buyer gives to them <output></output><input type="range" id="wb" min="0" max="100" step="5" value="0"></label>
+        <label class="slide">Price moves the buyer passes on to customers <output></output><input type="range" id="on" min="0" max="100" step="5" value="0"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Compare a floor and ceiling</legend>
+        <label>Lowest price you want <span class="in"><input id="floor" type="number" inputmode="decimal" min="1" max="100000" step="any" data-optional placeholder="none"><b>$/t</b></span></label>
       </fieldset>
     </form>
-    <section aria-label="Results">
+    <div id="results" hidden>
       <dl class="key">
-        <div><dt>Lowest safe fixed price</dt><dd id="safe">–</dd><p>Loses money in at most 5% of scenarios</p></div>
-        <div><dt>Chance of a loss</dt><dd id="loss">–</dd><p>Over the whole contract</p></div>
-        <div><dt>Average of the worst 5%</dt><dd id="worst">–</dd><p id="average"></p></div>
+        <div><dt>Lowest safe price</dt><dd id="safe"></dd><p>Loses money in at most 5% of scenarios, if the buyer stays</p></div>
+        <div><dt>Average cost of a tonne</dt><dd id="cost"></dd><p id="driver"></p></div>
+        <div><dt>Buyer better off leaving</dt><dd id="gone"></dd><p id="gonenote"></p></div>
       </dl>
-      <h2>Margin over the contract, 20,000 scenarios</h2>
-      <div id="chart"></div>
-      <p class="soft" id="speed"></p>
-      <h2>Where prices could be at the end</h2>
-      <div class="scroll"><table><thead><tr><th>Price, $/t</th><th>Latest</th><th>90% of scenarios</th><th>Record of the model</th></tr></thead><tbody id="prices"></tbody></table></div>
-      <p class="soft">Record: how often the next month's price landed inside the band meant to hold 90% of them, replaying history. Below 90% suggests that real risk is larger than shown.</p>
-    </section>
+      <section>
+        <h2>What price can you both accept?</h2>
+        <p id="zonetext"></p>
+        <div id="zone"></div>
+      </section>
+      <section class="priced">
+        <h2>Which contract should you offer?</h2>
+        <p id="typetext"></p>
+        <div class="scroll"><table><thead><tr><th>Contract price</th><th>Average margin</th><th>Average of worst 5%</th><th>Loses money</th><th>Buyer leaves</th></tr></thead><tbody id="types"></tbody></table></div>
+        <p class="soft">Margin per tonne. Each row assumes the buyer leaves whenever that pays.</p>
+      </section>
+      <section class="priced">
+        <h2>If the market falls, is the threat to leave real?</h2>
+        <p id="gametext"></p>
+        <div id="triggers"></div>
+        <form id="check" class="check" novalidate>
+          <label>Market price now <span class="in"><input id="now" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
+          <label>Month of the contract <span class="in"><input id="month" type="number" inputmode="numeric" min="1" max="12" step="1" value="6"><b></b></span></label>
+          <p id="verdict" aria-live="polite"></p>
+        </form>
+        <div class="scroll"><table><thead><tr><th>At a fixed price, if the buyer…</th><th>Average margin</th><th>Average of worst 5%</th><th>Loses money</th></tr></thead><tbody id="stories"></tbody></table></div>
+      </section>
+      <section class="priced">
+        <h2>Your total margin, if the buyer stays</h2>
+        <div id="chart"></div>
+        <p class="soft">20,000 scenarios. The two end bars gather the few beyond them.</p>
+      </section>
+      <section>
+        <h2>How far can you trust this?</h2>
+        <p id="trust"></p>
+        <div class="scroll"><table><thead><tr><th>Average price over the contract</th><th>Today</th><th>90% of scenarios</th><th>Past cases inside the band</th></tr></thead><tbody id="prices"></tbody></table></div>
+        <ul class="soft">
+          <li>Scenarios replay real stretches of price history since 2015, with swings made 1.5 times larger. On five World Bank fertilizer series going back to the 1960s, the 12-month band then held 90% of past cases.</li>
+          <li>Results are estimates. In our example, reasonable changes to the method move the lowest safe price by up to 4%.</li>
+          <li>The simulator has no opinion on where prices are going: the average scenario stays at today's price.</li>
+          <li>MAP, sulphur and ammonia prices are averages paid for Brazilian imports. If you pay something else, type it in.</li>
+          <li>Not included: tax, freight changes, currency, credit terms, stock and lawsuits.</li>
+        </ul>
+      </section>
+    </div>
   </div>
 </main>
-<footer class="wrap soft">Average prices of Brazilian imports, from <a href="https://comexstat.mdic.gov.br/en/geral">Comex Stat (MDIC/SECEX)</a>; unit values calculated by PriceWatch. Sulphur and ammonia are arrival prices in Brazil, used as a stand-in for a Moroccan producer's costs. Simulated in your browser; nothing is sent. Not a price, not investment advice. <a href="https://github.com/Apex1s/PriceWatch">Source code</a>.</footer>
+<footer class="wrap soft">Prices calculated by PriceWatch from <a href="https://comexstat.mdic.gov.br/en/geral">Comex Stat (MDIC/SECEX)</a>. Everything is calculated on your device; what you type is never sent or saved. A help for negotiation, not a price and not financial advice. <a href="https://github.com/Apex1s/PriceWatch">Source code</a>.</footer>
 </body>
 </html>

@@ -1,8 +1,8 @@
 Package {
     name: "sim"
-    version: "0.1.0"
+    version: "0.2.0"
     entry: "sim.main"
     toolchain: "0.0.26"
-    ffi: Ffi { symbols: ["risk", "risk_record"] }
+    ffi: Ffi { symbols: ["deal", "deal_record"] }
     caps: [.Env, .Fs, .Stdio, .Scheduler]
 }

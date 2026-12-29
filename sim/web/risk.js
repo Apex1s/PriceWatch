@@ -1,78 +1,182 @@
 'use strict';
-// The page only draws. Every number comes from the Blood engine (sim/browser.blood) in risk.wasm.
+// The page checks what is typed and draws. Every result comes from the Blood engine, in worker.js.
 const PRICES = 'https://raw.githubusercontent.com/Apex1s/PriceWatch/data/comexstat.json';
-const NAMES = ['MAP, from Morocco', 'Sulphur', 'Ammonia'], OUT = 64, BINS = 40, RUNS = 20000;
+const IDS = ['BR.map-ma', 'BR.sulphur', 'BR.ammonia'], NAMES = ['MAP, from Morocco', 'Sulphur', 'Ammonia'], BINS = 40;
+const EXAMPLE = { us: 0.48, ua: 0.134, other: 250, price: 1100, pen: 10, rs: 20, ws: 25, wb: 50, on: 30, floor: 850 }, COSTS = ['us', 'ua', 'other'];
+const ORDER = ['months', 'tonnes', 'price', 'p0', 'p1', 'p2', 'us', 'ua', 'other', 'pen', 'rb', 'rs', 'ws', 'wb', 'on', 'floor'];
 const $ = id => document.getElementById(id);
-const num = (v, d = 0) => v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
-const mln = v => (v < 0 ? '−' : '') + '$' + num(Math.abs(v) / 1e6, 1) + 'm';
-const FAIL = { 1: 'These terms are outside the limits of the model.', 2: 'The price file could not be used.', 3: 'The page and the engine do not match.' };
-let api, json, at, record;
+const num = (v, d = 0) => (Math.abs(v) < .5 * 10 ** -d ? 0 : v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+const usd = v => (v <= -.5 ? '−$' : '$') + num(Math.abs(v));
+const near = v => usd(Math.round(v / 10) * 10);   // limits are simulated: nothing finer than $10 is meant
+const mln = v => (v < 0 ? '−$' : '$') + num(Math.abs(v) / 1e6, 1) + 'm';
+const pct = v => v > 0 && v < .01 ? 'under 1%' : v > .99 && v < 1 ? 'over 99%' : num(v * 100) + '%';
+let worker, example = false, last, id = 0, busy = false, waiting = null;
 
-function engine(name, len, ...before) {
-  const code = api[name](...before, at.out, len);
-  if (code) throw new Error(FAIL[code] || 'The engine stopped.');
-  return Array.from(new Float64Array(api.memory.buffer, at.out, len));
+/** Reads the form. Marks each field that is out of bounds, and returns null if one is, or if a cost is missing. */
+function terms() {
+  const t = {};
+  let ok = true, missing = false;
+  for (const k of ORDER) {
+    const el = $(k), text = el.value.trim(), v = Number(text), empty = text === '' && !el.validity.badInput;
+    const good = empty ? 'optional' in el.dataset : !el.validity.badInput && v >= Number(el.min) && v <= Number(el.max) && (k !== 'months' || Number.isInteger(v));
+    if (empty && !good) missing = true;
+    el.setAttribute('aria-invalid', String(!good && !empty));
+    ok &&= good;
+    t[k] = v;
+  }
+  for (const el of document.querySelectorAll('input[type=range]')) el.previousElementSibling.textContent = el.value + '%';
+  if (ok) return t;
+  const bad = document.querySelector('[aria-invalid=true]');
+  $('headline').textContent = bad ? `${bad.closest('label').firstChild.textContent.trim()} must be between ${num(+bad.min)} and ${num(+bad.max)}${bad.id === 'months' ? ', in whole months' : ''}.`
+    : missing && COSTS.some(k => $(k).value === '') ? 'Enter your costs to see your lowest safe price.' : 'One of the prices or terms is empty.';
+  $('results').hidden = true;
+  return null;
 }
 
-function run() {
-  const v = id => Number($(id).value), market = $('market').checked;
-  for (const el of document.querySelectorAll('input[type=range]')) {
-    const n = Number(el.value), d = (el.step.split('.')[1] || '').length;
-    el.previousElementSibling.textContent = (el.dataset.unit === '%' && n > 0 ? '+' : '') + num(n, d) + (el.dataset.unit === '%' ? '%' : ' ' + el.dataset.unit);
+function ask() {
+  const t = terms();
+  $('example').hidden = !example;
+  waiting = t;
+  if (t && !busy) send();
+}
+
+function send() {
+  busy = true;
+  last = waiting;
+  waiting = null;
+  document.body.classList.add('busy');
+  worker.postMessage({ id: ++id, terms: ORDER.map(k => last[k]) });
+}
+
+function answer({ data }) {
+  busy = false;
+  if (waiting) return send();
+  document.body.classList.remove('busy');
+  if (!terms()) return;
+  if (data.code) {
+    $('headline').textContent = data.code === 1 ? 'These terms are outside the limits of the simulator.' : 'The calculation could not be completed. Reload the page.';
+    $('results').hidden = true;
+    return;
   }
-  $('price').disabled = market;
-  const t0 = performance.now();
-  let o;
-  try {
-    new Float64Array(api.memory.buffer, at.terms, 9).set([v('months'), v('tonnes'), market ? 0 : v('price'), v('us'), v('ua'), v('other'), 0, v('ds'), v('da')]);
-    o = engine('risk', OUT, at.json, json.length, at.terms, 9, RUNS, 1);
-  } catch (e) { $('headline').textContent = e.message; return; }
-  const ms = performance.now() - t0;
-  const [mean, , , , worst, loss, safe] = o;
-  const chance = loss > 0 && loss < .01 ? 'under 1%' : loss > .99 && loss < 1 ? 'over 99%' : num(loss * 100) + '%';
-  $('headline').textContent = market ? `At market prices, this contract loses money in ${chance} of scenarios.`
-    : `At $${num(v('price'))} a tonne, this contract loses money in ${chance} of scenarios.`;
-  $('safe').textContent = '$' + num(safe);
-  $('loss').textContent = chance; $('loss').className = loss > .05 ? 'neg' : '';
-  $('worst').textContent = mln(worst); $('worst').className = worst < 0 ? 'neg' : '';
-  $('average').textContent = `Average of all: ${mln(mean)}`;
-  $('speed').textContent = `Recalculated on your device in ${num(ms)} milliseconds. The two end bars gather the few scenarios beyond them.`;
-  chart(o.slice(24, 24 + BINS), o[22], o[23]);
-  $('prices').innerHTML = NAMES.map((n, i) => {
-    const [start, lo, hi] = o.slice(7 + i * 5), [held, tried] = record.slice(i * 2);
-    return `<tr><td>${n}</td><td>${num(start)}</td><td>${num(lo)} to ${num(hi)}</td><td>${held} of ${tried} months (${num(held / tried * 100)}%)</td></tr>`;
+  last.o = data.o;
+  last.record = data.record;
+  show();
+}
+
+function show() {
+  const { o, record, ...t } = last, volume = t.months * t.tonnes, priced = t.price > 0;
+  $('results').hidden = false;
+  for (const el of document.querySelectorAll('.priced')) el.hidden = !priced;
+  const [cost, safe, seller, buyer] = o;
+  $('headline').textContent = priced ? `At ${usd(t.price)} a tonne, you lose money in ${pct(o[7])} of scenarios, or ${pct(o[10])} if the buyer leaves when it pays.`
+    : `Ask at least ${near(safe)} a tonne to lose money in no more than 5% of scenarios.`;
+  $('safe').textContent = near(safe);
+  $('cost').textContent = near(cost);
+  $('driver').textContent = t.us + t.ua > 0 ? `${pct(o[98])} of its uncertainty comes from sulphur` : 'No sulphur or ammonia in this cost';
+  $('gone').textContent = priced ? pct(o[14]) : '–';
+  $('gonenote').textContent = priced ? 'Share of scenarios where leaving pays at some point' : 'Enter the price you ask';
+  zone(t, seller, buyer, safe);
+  if (priced) { types(t, o, volume); game(t, o, volume); chart(o.slice(49, 49 + BINS), o[17], o[18]); }
+  trust(t, o, record);
+}
+
+function zone(t, seller, buyer, safe) {
+  const none = t.ws === 0 && t.wb === 0;
+  $('zonetext').textContent = none ? `If neither side minds risk, the only fixed price that suits both is today's: ${usd(t.p0)}. Set how each side sees risk to open up a range.`
+    : seller <= buyer ? `Any fixed price from ${near(seller)} to ${near(buyer)} suits both sides better than the market price. The middle, ${near((seller + buyer) / 2)}, shares the benefit equally.`
+      : `No fixed price suits both: you need at least ${near(seller)}, and the buyer does better at the market price above ${near(buyer)}. Look at the other contract types.`;
+  const marks = [['Today', t.p0, 'soft'], ['Safe price', safe, 'flag']];
+  if (t.price > 0) marks.push(['You ask', t.price, 'ink']);
+  const all = [seller, buyer, ...marks.map(m => m[1])], pad = Math.max(20, (Math.max(...all) - Math.min(...all)) * .12), lo = Math.min(...all) - pad, hi = Math.max(...all) + pad;
+  const W = Math.max(300, $('zone').clientWidth), x = v => (v - lo) / (hi - lo) * W, y = 62;
+  marks.sort((a, b) => a[1] - b[1]);
+  const labels = marks.map(([n, v, c], i) => {
+    const up = i % 2 === 0, at = Math.min(W - 48, Math.max(48, x(v)));
+    return `<line x1="${x(v)}" x2="${x(v)}" y1="${y - 14}" y2="${y + 14}" stroke="var(--${c})" stroke-width="3"/><text x="${at}" y="${up ? y - 36 : y + 32}" text-anchor="middle">${n}</text><text class="v" x="${at}" y="${up ? y - 20 : y + 48}" text-anchor="middle">${near(v)}</text>`;
   }).join('');
+  const deal = !none && seller <= buyer ? `<rect x="${x(seller)}" y="${y - 8}" width="${Math.max(2, x(buyer) - x(seller))}" height="16" fill="var(--good)"/>` : '';
+  $('zone').innerHTML = `<svg viewBox="0 0 ${W} 116" role="img" aria-label="Price line from ${usd(lo)} to ${usd(hi)}${deal ? `, with the range that suits both sides from ${near(seller)} to ${near(buyer)}` : ''}"><line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="2"/>${deal}${labels}</svg>`;
+}
+
+const row = (name, cells) => `<tr><td>${name}</td>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+const money = (v, volume) => `<span class="${v < 0 ? 'neg' : ''}">${usd(v / volume)}</span>`;
+
+function types(t, o, volume) {
+  const list = [[`Fixed at ${usd(t.price)}`, o.slice(8, 11).concat(o[14]), 'A fixed price'], [`${usd(t.price)}, then follows your sulphur and ammonia costs`, o.slice(89, 93), 'A price that follows your input costs']];
+  if (t.floor > 0 && o[97] > 0) list.push([`Market price, never below ${usd(t.floor)} nor above ${near(o[97])}`, o.slice(93, 97), 'The market price with a floor and a ceiling']);
+  $('types').innerHTML = list.map(([n, [avg, bad, loss, gone]]) => row(n, [money(avg, volume), money(bad, volume), pct(loss), pct(gone)])).join('');
+  const best = list.reduce((a, b) => b[1][2] < a[1][2] ? b : a), tie = list.every(l => pct(l[1][2]) === pct(best[1][2]));
+  $('typetext').textContent = (tie ? 'All of them lose money about equally often.' : `${best[2]} loses money least often: in ${pct(best[1][2])} of scenarios.`)
+    + (t.floor > 0 ? o[97] > 0 ? ` To get a floor of ${usd(t.floor)} for free, you give the buyer a ceiling of ${near(o[97])}.` : ` A floor of ${usd(t.floor)} cannot be free: it must be below today's price.` : '');
+}
+
+function game(t, o, volume) {
+  const cut = o.slice(19, 19 + t.months), first = cut.findIndex(v => v > 0);
+  const penalty = o[16] > t.pen ? `With a penalty of ${num(o[16])}% of the price, leaving would pay in only 5% of scenarios.` : 'With your penalty, leaving pays in 5% of scenarios or fewer.';
+  $('gametext').textContent = first < 0 ? 'With these terms, leaving never pays for the buyer.' : `Below the line, leaving is the buyer's best move. Above it, the threat is a bluff. ${penalty}`;
+  const W = Math.max(300, $('triggers').clientWidth), H = 230, all = [...cut.filter(v => v > 0), t.price, t.p0], lo = Math.min(...all) * .94, hi = Math.max(...all) * 1.05;
+  const x = m => 26 + (t.months === 1 ? .5 : m / (t.months - 1)) * (W - 52), y = v => 12 + (hi - v) / (hi - lo) * (H - 44);
+  const pts = cut.map((v, m) => [x(m), y(v), v, m]).filter(p => p[2] > 0), every = W / t.months < 48 ? 2 : 1;
+  const area = pts.length ? `<path d="M${pts[0][0]},${H - 32} ${pts.map(p => `L${p[0]},${p[1]}`).join(' ')} L${pts.at(-1)[0]},${H - 32}Z" fill="var(--flag)" opacity=".14"/><polyline points="${pts.map(p => `${p[0]},${p[1]}`).join(' ')}" fill="none" stroke="var(--flag)" stroke-width="2.5"/>` : '';
+  const guide = (v, n) => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--soft)" stroke-dasharray="4 4"/><text x="0" y="${y(v) - 5}">${n} ${usd(v)}</text>`;
+  $('triggers').innerHTML = first < 0 ? '' : `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Market price below which leaving pays: ${pts.map(p => `month ${p[3] + 1}, ${near(p[2])}`).join('; ')}">${area}${guide(t.price, 'Contract')}${Math.abs(y(t.p0) - y(t.price)) > 16 ? guide(t.p0, 'Market today') : ''}${pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="var(--flag)"/>${(t.months - 1 - p[3]) % every ? '' : `<text class="v" x="${p[0]}" y="${p[1] + 19}" text-anchor="middle">${near(p[2]).slice(1)}</text>`}`).join('')}${cut.map((_, m) => (t.months - 1 - m) % every ? '' : `<text x="${x(m)}" y="${H - 8}" text-anchor="middle">${m + 1}</text>`).join('')}</svg><p class="soft">Month of the contract; prices in dollars a tonne, for a buyer who only looks at money.</p>`;
+  $('stories').innerHTML = [['stays to the end', 5], ['leaves when it pays', 8], ['gets a new fixed price from you at that point', 11]].map(([n, i]) => row(n, [money(o[i], volume), money(o[i + 1], volume), pct(o[i + 2])])).join('');
+  $('month').max = t.months;
+  if (Number($('month').value) > t.months) $('month').value = t.months;
+  if ($('now').value === '') $('now').value = Math.round(t.p0 * .85);
+  verdict();
+}
+
+/** Tells a real threat from a bluff, for one market price in one month. */
+function verdict() {
+  if (!last?.o || !(last.price > 0)) return;
+  const { o, ...t } = last, now = Number($('now').value), m = Number($('month').value) - 1;
+  if (!(now > 0) || !Number.isInteger(m) || m < 0 || m >= t.months) { $('verdict').textContent = `Enter a market price and a month from 1 to ${t.months}.`; return; }
+  const cut = o[19 + m];
+  if (now >= cut) { $('verdict').textContent = `Bluff: leaving now would not be the buyer's best move${cut > 0 ? ` unless the market falls below ${near(cut)}` : ''}. Hold your price.`; return; }
+  const offer = Math.min(o[31 + m] * now + t.price * t.pen / 100 + t.rb, t.price);
+  $('verdict').textContent = `Real threat. A new fixed price of about ${near(offer)} would keep the buyer; anything lower gives away money.`;
 }
 
 function chart(bars, lo, hi) {
-  const W = Math.max(320, $('chart').clientWidth), H = 220, top = Math.max(...bars), w = W / BINS, x = m => (m - lo) / (hi - lo) * W;
+  if (!(hi > lo)) { $('chart').innerHTML = `<p>The margin is the same in every scenario: ${mln(lo)}.</p>`; return; }
+  const W = Math.max(300, $('chart').clientWidth), H = 210, top = Math.max(...bars), w = W / BINS, z = -lo / (hi - lo) * W;
   const rects = bars.map((b, i) => {
     const h = b / top * (H - 45), mid = lo + (i + .5) * (hi - lo) / BINS;
     return `<rect x="${i * w + 1}" y="${H - 25 - h}" width="${Math.max(1, w - 2)}" height="${h}" fill="var(--${mid < 0 ? 'flag' : 'good'})"/>`;
   }).join('');
-  const zero = lo < 0 && hi > 0, z = x(0);
-  const mark = zero ? `<line x1="${z}" x2="${z}" y1="10" y2="${H - 25}" stroke="var(--ink)"/>` : '';
-  const label = zero && z > 80 && z < W - 80 ? `<text x="${z}" y="${H - 6}" text-anchor="middle">break-even</text>` : '';
-  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spread of the margin, from ${mln(lo)} to ${mln(hi)}. Losses in red, gains in green.">${rects}${mark}<text x="0" y="${H - 6}">${mln(lo)}</text><text x="${W}" y="${H - 6}" text-anchor="end">${mln(hi)}</text>${label}</svg>`;
+  const zero = lo < 0 && hi > 0;
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Spread of the total margin, from ${mln(lo)} to ${mln(hi)}. Losses in red, gains in green.">${rects}${zero ? `<line x1="${z}" x2="${z}" y1="10" y2="${H - 25}" stroke="var(--ink)"/>` : ''}<text x="0" y="${H - 6}">${mln(lo)}</text><text x="${W}" y="${H - 6}" text-anchor="end">${mln(hi)}</text>${zero && z > 90 && z < W - 90 ? `<text x="${z}" y="${H - 6}" text-anchor="middle">break-even</text>` : ''}</svg>`;
+}
+
+function trust(t, o, record) {
+  const rate = i => record[i * 3] / record[i * 3 + 2], held = record[0] + record[3] + record[6], tried = record[2] + record[5] + record[8];
+  $('trust').textContent = `The bands below should hold 90% of cases. Replaying the past on these three prices, using only what was known at the time, they held ${pct(held / tried)}.`
+    + (held / tried < .88 ? ' So the risk can be larger than shown: keep a safety margin.' : '');
+  $('prices').innerHTML = NAMES.map((n, i) => row(n, [usd(t['p' + i]), `${near(o[43 + i * 2])} to ${near(o[44 + i * 2])}`, `${record[i * 3]} of ${record[i * 3 + 2]} (${pct(rate(i))})`])).join('');
 }
 
 (async () => {
   try {
-    const [wasm, prices] = await Promise.all([fetch('risk.wasm'), fetch(PRICES)]);
-    if (!wasm.ok || !prices.ok) throw new Error('The prices could not be loaded. Check your connection and reload.');
-    json = new Uint8Array(await prices.arrayBuffer());
-    api = (await WebAssembly.instantiate(await wasm.arrayBuffer(), {})).instance.exports;
-    api.__wasm_call_ctors?.();
-    at = { json: api.blood_alloc(json.length, 16) >>> 0, terms: api.blood_alloc(9 * 8, 16) >>> 0, out: api.blood_alloc(OUT * 8, 16) >>> 0 };
-    new Uint8Array(api.memory.buffer, at.json, json.length).set(json);
-    record = engine('risk_record', 6, at.json, json.length);
-    const map = JSON.parse(new TextDecoder().decode(json)).find(s => s.id === 'BR.map-ma').points.at(-1);
-    $('price').value = map.value;
-    $('context').textContent = `Moroccan MAP sold at a fixed price, sulphur and ammonia bought at the market. Prices up to ${new Date(map.date + 'T00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })}.`;
-    let queued = 0;
-    const soon = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(run); };
-    $('terms').addEventListener('input', soon);
-    addEventListener('resize', soon);
-    run();
-  } catch (e) { $('headline').textContent = e instanceof TypeError ? 'The prices could not be loaded. Check your connection and reload.' : e.message; }
+    const res = await fetch(PRICES);
+    if (!res.ok) throw new Error();
+    const json = new Uint8Array(await res.arrayBuffer()), data = JSON.parse(new TextDecoder().decode(json));
+    const latest = IDS.map(i => data.find(s => s.id === i).points.at(-1));
+    latest.forEach((p, i) => { $('p' + i).value = p.value; });
+    const when = new Date(latest[0].date + 'T00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    $('source').textContent = `Average import prices in Brazil, ${when}. Type your own if they differ.`;
+    $('context').textContent = 'For a producer who sells MAP and buys sulphur and ammonia at the market price.';
+    worker = new Worker('worker.js');
+    await new Promise((ok, no) => { worker.onmessage = e => e.data.ready ? ok() : no(); worker.onerror = no; worker.postMessage({ json }); });
+    worker.onmessage = answer;
+    worker.onerror = () => answer({ data: { code: -1 } });
+  } catch { $('headline').textContent = 'The prices could not be loaded. Check your connection and reload.'; return; }
+  $('terms').addEventListener('input', e => { if (COSTS.includes(e.target.id)) example = false; ask(); });
+  $('check').addEventListener('input', verdict);
+  for (const f of ['terms', 'check']) $(f).addEventListener('submit', e => e.preventDefault());
+  $('fill').addEventListener('click', () => { for (const [k, v] of Object.entries(EXAMPLE)) $(k).value = v; example = true; ask(); });
+  $('print').addEventListener('click', () => print());
+  let width = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; if (last?.o && !$('results').hidden) show(); } });
+  ask();
 })();

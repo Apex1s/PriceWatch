@@ -1,6 +1,6 @@
-# Contract risk simulator
+# Contract simulator
 
-Sell Moroccan MAP, buy sulphur and ammonia: what margin can you expect, and how bad are the worst 5% of cases? Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method and limits: [specs/G13](../specs/G13-contract-risk.md).
+For a producer who sells MAP and buys sulphur and ammonia: the lowest safe price, the prices both sides can accept, the contract type to offer, and whether a buyer's threat to leave is real. Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method, checks and limits: [specs/G13](../specs/G13-contract-risk.md).
 
 ## See it in the browser
 No Blood needed: the engine is already built in `web/risk.wasm`.
@@ -18,14 +18,15 @@ Needs Blood 0.0.26 and Clang 16 or later. Blood's Windows version is experimenta
 git fetch origin data
 git show origin/data:comexstat.json > data/comexstat.local.json
 cd sim
-blood run --release -- --file ../data/comexstat.local.json --price 1050 --shock BR.sulphur=30
+blood run --release -- --file ../data/comexstat.local.json --buy BR.sulphur=0.48 --buy BR.ammonia=0.134 --other 250 --price 1100 --penalty 10
+# the costs above are examples: use your own
 blood run -- --help
 ```
 
 ## Work on it
 ```
 blood check && blood lint && blood test
-blood build sim --target wasm32-unknown-unknown --emit cdylib -o web/risk.wasm
+blood build sim --target wasm32-unknown-unknown --emit cdylib --release -o web/risk.wasm
 ```
 
 Rebuild `risk.wasm` after any change to the engine. The build needs `wasm-ld`.
@@ -33,8 +34,10 @@ Rebuild `risk.wasm` after any change to the engine. The build needs `wasm-ld`.
 | File | Holds |
 |---|---|
 | `series.blood` | Reading prices, refusing bad data, monthly changes |
-| `model.blood` | Volatility, links between series, the model's record |
-| `contract.blood` | Scenarios and risk figures |
+| `model.blood` | Price scenarios, the model's record |
+| `contract.blood` | Costs, margin and risk figures |
+| `game.blood` | Negotiation, walk-away game, contract types |
 | `main.blood` | Command line and report |
 | `browser.blood` | The same engine for the page |
+| `web/` | The page; `worker.js` runs the engine |
 | `sim_tests.blood` | Tests, on made-up prices |

@@ -1,154 +1,140 @@
-/// Volatility of each series, the links between them, and the model's own record.
+/// Price scenarios made of real pieces of history, and the model's own record. Method: specs/G13, section 3.
 namespace sim
 
-/// GARCH(1,1): next variance = omega + alpha * change^2 + beta * variance.
-@derive(Copy)
-pub struct Garch { omega: f64, alpha: f64, beta: f64 }
+/// Fewest shared monthly changes the model accepts.
+pub const MIN_CHANGES: u64 = 60
+/// A scenario follows real history for this many months on average, then jumps to another date.
+pub const STRETCH: u64 = 12
+/// Every swing is this much larger than history. Measured, not chosen: see the calibration in specs/G13.
+pub const WIDEN: f64 = 1.5
+/// The record trains on at most this many changes, about what the three series hold today.
+pub const TRAINING: u64 = 138
 
-pub const MIN_CHANGES: u64 = 24
-/// 95th percentile of the normal distribution: +/- this many deviations hold 90%.
-pub const Z95: f64 = 1.6448536269514722
+/// Monthly changes that all series share, one row a month, centred on zero and widened.
+pub struct History { n: u64, rows: Vec<f64> }
 
-pub fn garch(long_run: f64, alpha: f64, beta: f64) -> Garch {
-    Garch { omega: long_run * (1.0 - alpha - beta), alpha, beta }
-}
+pub fn months_in(h: History) -> u64 { h.rows.len() / h.n }
 
-/// Runs the variance through `xs` and calls `see(index, variance)` with the variance expected before each change.
-/// Months without a change move it to its expected value. Returns the variance for the month after the last change.
-fn walk(g: Garch, xs: [Change], long_run: f64, see: (u64, f64) -> () from { see }) -> f64 {
-    let h = long_run
-    for i in 0..xs.len() {
-        if i > 0 {
-            for _ in 1..(xs[i].month - xs[i - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
-        }
-        see(i, h)
-        let x = xs[i].value
-        h = g.omega + g.alpha * x * x + g.beta * h
+/// Centres each column on zero, so that no past trend is carried into the future, and widens it.
+fn prepare(n: u64, raw: Vec<f64>) -> History {
+    let count = raw.len() / n
+    let rows: Vec<f64> = Vec.filled(raw.len(), 0.0)
+    for i in 0..n {
+        let t = 0.0
+        for r in 0..count { t += raw[r * n + i] }
+        let centre = t / count.to_f64()
+        for r in 0..count { rows[r * n + i] = (raw[r * n + i] - centre) * WIDEN }
     }
-    h
+    History { n, rows }
 }
 
-pub fn mean_square(xs: [Change]) -> f64 {
-    let t = 0.0
-    for x in xs { t += x.value * x.value }
-    t / xs.len().to_f64()
-}
-
-/// Twice the negative log-likelihood, without its constant. Lower is better.
-pub fn misfit(g: Garch, xs: [Change], long_run: f64) -> f64 {
-    let t = 0.0
-    walk(g, xs, long_run) { i, h => t += std.f64.ln(h) + xs[i].value * xs[i].value / h }
-    t
-}
-
-/// Best parameters on a grid: alpha 0 to 0.50 and beta 0 to 0.95, together at most 0.98. Ties keep the simpler model.
-pub fn fit(xs: [Change]) -> Garch {
-    let long_run = mean_square(xs)
-    let best = garch(long_run, 0.0, 0.0)
-    let score = misfit(best, xs, long_run)
-    for a in 1..=25 {
-        for b in 0..=38 {
-            let alpha = a.to_f64() * 0.02
-            let beta = b.to_f64() * 0.025
-            if alpha + beta <= 0.98 {
-                let g = garch(long_run, alpha, beta)
-                let s = misfit(g, xs, long_run)
-                if s < score - 1.0e-9 {
-                    best = g
-                    score = s
-                }
-            }
-        }
-    }
-    best
-}
-
-/// One series, ready to simulate.
-pub struct Factor { start: Price, g: Garch, variance: f64, long_run: f64, shocks: Vec<Change> }
-
-pub fn factor(s: Series) -> Factor fails { BadData } {
-    let xs = changes(s)
-    if xs.len() < MIN_CHANGES { fail BadData { why: "${s.id} has only ${xs.len()} monthly changes; $MIN_CHANGES are needed" } }
-    let long_run = mean_square(xs)
-    if !(long_run > 0.0) { fail BadData { why: "${s.id} never moves" } }
-    let end = last(s)
-    let g = fit(xs)
-    let shocks: Vec<Change> = []
-    let h = walk(g, xs, long_run) { i, v => shocks.push(Change { month: xs[i].month, value: xs[i].value / std.f64.sqrt(v) }) }
-    for _ in 0..(end.month - xs[xs.len() - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
-    Factor { start: end.price, g, variance: h, long_run, shocks }
-}
-
-/// Correlation of the standardized changes on the months every series has, row by row.
-pub fn correlation(fs: Vec<Factor>) -> Vec<f64> fails { BadData } {
-    let n = fs.len()
-    let rows: Vec<f64> = []
-    let count: u64 = 0
-    for c in fs[0].shocks {
+pub fn history(all: Vec<Series>) -> History fails { BadData } {
+    let n = all.len()
+    let cols: Vec<Vec<Change>> = []
+    for s in all { cols.push(changes(s)) }
+    let raw: Vec<f64> = []
+    for c in cols[0] {
         let row: Vec<f64> = [c.value]
         for k in 1..n {
-            for d in fs[k].shocks { if d.month == c.month { row.push(d.value) } }
+            for d in cols[k] { if d.month == c.month { row.push(d.value) } }
         }
-        if row.len() == n {
-            for v in row { rows.push(v) }
-            count += 1
-        }
+        if row.len() == n { for v in row { raw.push(v) } }
     }
+    let count = raw.len() / n
     if count < MIN_CHANGES { fail BadData { why: "the series share only $count monthly changes; $MIN_CHANGES are needed" } }
-    let out = Vec.filled(n * n, 0.0)
-    for i in 0..n {
-        for j in 0..n {
-            let ij = 0.0
-            let ii = 0.0
-            let jj = 0.0
-            for r in 0..count {
-                let a = rows[r * n + i]
-                let b = rows[r * n + j]
-                ij += a * b
-                ii += a * a
-                jj += b * b
-            }
-            out[i * n + j] = ij / std.f64.sqrt(ii * jj)
+    prepare(n, raw)
+}
+
+/// One scenario before levelling: `months` rows of `n` prices.
+fn one_path(h: History, start: [f64], months: u64, seed: u64, k: u64, mut out: [f64]) {
+    let n = h.n
+    let count = months_in(h)
+    let rng = std.rand.seeded(std.rand.splitmix_word(seed, k))
+    let at = rng.below(count)
+    for m in 0..months {
+        for i in 0..n {
+            let before = if m == 0 { start[i] } else { out[(m - 1) * n + i] }
+            out[m * n + i] = before * std.f64.exp(h.rows[at * n + i])
+        }
+        at = if rng.below(STRETCH) == 0 { rng.below(count) } else { (at + 1) % count }
+    }
+}
+
+/// `runs` scenarios of `months` rows of `n` prices. Each month is levelled so that the average
+/// price over all scenarios is the starting price: the model has no opinion on direction.
+/// The result does not depend on the number of threads.
+pub fn paths(h: History, start: [f64], months: u64, runs: u64, seed: u64) -> Vec<f64> needs { std.tasks.Tasks } {
+    let n = h.n
+    let size = months * n
+    let block: u64 = 500
+    let out: Vec<f64> = Vec.filled(runs * size, 0.0)
+    std.tasks.par_for_chunks_mut(mut out, block * size) { at, mut chunk =>
+        for r in 0..(chunk.len() / size) {
+            one_path(h, start, months, seed, at * block + r, mut chunk[r * size..(r + 1) * size])
         }
     }
+    level(mut out, start, runs, size, n)
     out
 }
 
-/// Lower-triangular L with L * L' = c.
-pub fn cholesky(c: Vec<f64>, n: u64) -> Vec<f64> fails { BadData } {
-    let l = Vec.filled(n * n, 0.0)
-    for i in 0..n {
-        for j in 0..=i {
-            let t = c[i * n + j]
-            for k in 0..j { t -= l[i * n + k] * l[j * n + k] }
-            if i == j {
-                if !(t > 1.0e-10) { fail BadData { why: "two of the series move as one; use different series" } }
-                l[i * n + i] = std.f64.sqrt(t)
-            } else {
-                l[i * n + j] = t / l[j * n + j]
-            }
-        }
+/// The same on one thread, for the browser.
+pub fn paths_here(h: History, start: [f64], months: u64, runs: u64, seed: u64) -> Vec<f64> {
+    let n = h.n
+    let size = months * n
+    let out: Vec<f64> = Vec.filled(runs * size, 0.0)
+    for r in 0..runs { one_path(h, start, months, seed, r, mut out.items.slice_mut(r * size, (r + 1) * size)) }
+    level(mut out, start, runs, size, n)
+    out
+}
+
+fn level(mut out: Vec<f64>, start: [f64], runs: u64, size: u64, n: u64) {
+    for j in 0..size {
+        let t = 0.0
+        for r in 0..runs { t += out[r * size + j] }
+        let f = start[j % n] * runs.to_f64() / t
+        for r in 0..runs { out[r * size + j] = out[r * size + j] * f }
     }
-    l
 }
 
 @derive(Copy)
-pub struct Record { held: u64, tried: u64 }
+pub struct Record { held: u64, over: u64, tried: u64 }
 
-/// Replays history: each month from the `warmup`-th change on, fitted on earlier months only.
-/// Counts how often the next change fell inside the band that should hold 90% of them.
-pub fn record(s: Series, warmup: u64) -> Record {
-    let xs = changes(s)
-    let r = Record { held: 0, tried: 0 }
-    for i in warmup..xs.len() {
-        let past = xs.view_of()[0..i]
-        let long_run = mean_square(past)
-        let g = fit(past)
-        let h = walk(g, past, long_run) { _, _ => {} }
-        for _ in 1..(xs[i].month - xs[i - 1].month) { h = g.omega + (g.alpha + g.beta) * h }
-        // The centre is -h/2 in logs, so that the average price stays put.
-        if std.f64.abs(xs[i].value + h / 2.0) <= Z95 * std.f64.sqrt(h) { r.held += 1 }
+/// Replays history: from each past month, using earlier months only, draws the band that should hold 90%
+/// of the average price of the next `months` months, and counts how often it did.
+pub fn record(s: Series, months: u64) -> Record {
+    let all = changes(s)
+    let r = Record { held: 0, over: 0, tried: 0 }
+    let end = last(s).month
+    let used: u64 = 0
+    for at in 0..s.obs.len() {
+        let now = s.obs[at]
+        while used < all.len() && all[used].month <= now.month { used += 1 }
+        if used < MIN_CHANGES || now.month + months.to_i64() > end { continue }
+        let raw: Vec<f64> = []
+        for i in (if used > TRAINING { used - TRAINING } else { 0 })..used { raw.push(all[i].value) }
+        let h = prepare(1, raw)
+        let start: f64 = now.price
+        let sims = paths_here(h, [start], months, 1000, 1)
+        // Only the months that have a price are averaged, in history and in the scenarios alike.
+        let seen: Vec<u64> = []
+        let real = 0.0
+        let j = at + 1
+        while j < s.obs.len() && s.obs[j].month <= now.month + months.to_i64() {
+            let p: f64 = s.obs[j].price
+            real += p
+            seen.push((s.obs[j].month - now.month - 1).to_u64())
+            j += 1
+        }
+        if seen.len() == 0 { continue }
+        let average: Vec<f64> = []
+        for k in 0..1000 {
+            let t = 0.0
+            for m in seen { t += sims[k * months + m] }
+            average.push(t)
+        }
+        let band = sorted(average)
         r.tried += 1
+        if real > percentile(band, 95) { r.over += 1 } else if real >= percentile(band, 5) { r.held += 1 }
     }
     r
 }

@@ -6,10 +6,10 @@ For a producer who sells MAP and buys sulphur and ammonia: the lowest safe price
 No Blood needed: the engine is already built in `web/risk.wasm`. On Windows, double-click `Start contract simulator.cmd` in the main folder. Elsewhere:
 
 ```
-python -m http.server 8790 --bind 127.0.0.1 --directory sim/web
+python sim/serve.py
 ```
 
-Open <http://127.0.0.1:8790>. The page reads the day's prices from the `data` branch of this repository.
+It opens <http://127.0.0.1:8790>. The page reads the day's prices from the `data` branch of this repository.
 
 ## Command line
 Needs Blood 0.0.26 and Clang 16 or later. Blood's Windows version is experimental; Linux or WSL is safer.

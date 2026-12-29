@@ -3,15 +3,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PriceWatch · Contract simulator</title>
-<link rel="stylesheet" href="risk.css">
-<script defer src="risk.js"></script>
+<meta name="theme-color" content="#2A211A">
+<title>PriceWatch · Contracts</title>
+<meta name="description" content="Fertilizer contract simulator: your lowest safe price, the prices both sides can accept, and whether a buyer's threat to leave is real.">
+<script src="ground.js"></script>
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="contract.css">
+<script defer src="contract.js"></script>
 </head>
 <body>
-<header><div class="wrap"><a class="brand" href="https://apex1s.github.io/PriceWatch/"><i aria-hidden="true"></i>PRICEWATCH</a><span>Contract simulator</span><button type="button" id="print" class="noprint">Print or save as PDF</button></div></header>
-<main class="wrap">
-  <h1 id="headline" aria-live="polite">Loading the latest prices…</h1>
-  <p class="soft" id="context"></p>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><i aria-hidden="true"></i>PRICEWATCH</a>
+    <nav aria-label="Workspace">
+      <a href="/">Prices</a>
+      <a href="/commodity">Compare</a>
+      <a href="/signals">Alerts</a>
+      <a href="/contract" aria-current="page">Contracts</a>
+      <a href="/catalog">All series</a>
+      <a href="/guide">Brief and guide</a>
+      <a href="/methodology">Methodology</a>
+      <a href="/ops">Operations</a>
+    </nav>
+    <button id="ground" class="ground" type="button" aria-pressed="false">Dark ground</button>
+  </div>
+</header>
+
+<main class="wrap contract">
+  <div class="top">
+    <div>
+      <p class="cap">Contracts · for a producer who sells MAP and buys sulphur and ammonia</p>
+      <h1 id="headline" aria-live="polite">Loading the latest prices…</h1>
+    </div>
+    <button type="button" id="print" hidden>Print or save as PDF</button>
+  </div>
   <p class="note" id="example" hidden>These are example costs, not real ones. Replace them with your own before using any result.</p>
   <div class="grid">
     <form id="terms" novalidate>
@@ -20,7 +45,7 @@
         <label>Sulphur used <span class="in"><input id="us" type="number" inputmode="decimal" min="0" max="10" step="any"><b>t</b></span></label>
         <label>Ammonia used <span class="in"><input id="ua" type="number" inputmode="decimal" min="0" max="10" step="any"><b>t</b></span></label>
         <label>All other costs <span class="in"><input id="other" type="number" inputmode="decimal" min="0" max="100000" step="any"><b>$</b></span></label>
-        <button type="button" id="fill" class="noprint">Try with example costs</button>
+        <button type="button" id="fill">Try with example costs</button>
       </fieldset>
       <fieldset>
         <legend>The contract</legend>
@@ -28,29 +53,25 @@
         <label>Length <span class="in"><input id="months" type="number" inputmode="numeric" min="1" max="12" step="1" value="12"><b>months</b></span></label>
         <label>Volume a month <span class="in"><input id="tonnes" type="number" inputmode="decimal" min="1" max="10000000" step="any" value="10000"><b>t</b></span></label>
       </fieldset>
-      <fieldset>
-        <legend>Prices today</legend>
+      <details class="more" open><summary>Prices today</summary>
         <label>MAP <span class="in"><input id="p0" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
         <label>Sulphur <span class="in"><input id="p1" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
         <label>Ammonia <span class="in"><input id="p2" type="number" inputmode="decimal" min="1" max="100000" step="any"><b>$/t</b></span></label>
         <p class="soft" id="source"></p>
-      </fieldset>
-      <fieldset>
-        <legend>If the buyer leaves early</legend>
+      </details>
+      <details class="more" open><summary>If the buyer leaves early</summary>
         <label>Penalty, share of price <span class="in"><input id="pen" type="number" inputmode="decimal" min="0" max="100" step="any" value="0"><b>%</b></span></label>
         <label>Buyer's cost to switch <span class="in"><input id="rb" type="number" inputmode="decimal" min="0" max="100000" step="any" value="0"><b>$/t</b></span></label>
         <label>Your cost to resell <span class="in"><input id="rs" type="number" inputmode="decimal" min="0" max="100000" step="any" value="0"><b>$/t</b></span></label>
-      </fieldset>
-      <fieldset>
-        <legend>How each side sees risk</legend>
+      </details>
+      <details class="more" open><summary>How each side sees risk</summary>
         <label class="slide">Weight you give to the worst cases <output></output><input type="range" id="ws" min="0" max="100" step="5" value="0"></label>
         <label class="slide">Weight the buyer gives to them <output></output><input type="range" id="wb" min="0" max="100" step="5" value="0"></label>
         <label class="slide">Price moves the buyer passes on to customers <output></output><input type="range" id="on" min="0" max="100" step="5" value="0"></label>
-      </fieldset>
-      <fieldset>
-        <legend>Compare a floor and ceiling</legend>
+      </details>
+      <details class="more" open><summary>Compare a floor and ceiling</summary>
         <label>Lowest price you want <span class="in"><input id="floor" type="number" inputmode="decimal" min="1" max="100000" step="any" data-optional placeholder="none"><b>$/t</b></span></label>
-      </fieldset>
+      </details>
     </form>
     <div id="results" hidden>
       <dl class="key">
@@ -100,6 +121,10 @@
     </div>
   </div>
 </main>
-<footer class="wrap soft">Prices calculated by PriceWatch from <a href="https://comexstat.mdic.gov.br/en/geral">Comex Stat (MDIC/SECEX)</a>. Everything is calculated on your device; what you type is never sent or saved. A help for negotiation, not a price and not financial advice. <a href="https://github.com/Apex1s/PriceWatch">Source code</a>.</footer>
+
+<footer class="wrap">
+  <p>Prices calculated by PriceWatch from <a href="https://comexstat.mdic.gov.br/en/geral" rel="noreferrer" target="_blank">Comex Stat (MDIC/SECEX)</a>. Everything is calculated on your device; what you type is never sent or saved. A help for negotiation: not a price, and not investment advice.</p>
+  <p>Method, checks and limits: <a href="https://github.com/Apex1s/PriceWatch/blob/main/specs/G13-contract-risk.md" rel="noreferrer" target="_blank">contract simulator specification</a>.</p>
+</footer>
 </body>
 </html>

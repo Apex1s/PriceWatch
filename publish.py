@@ -8,9 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-PAGES = {'desk': 'index', 'commodity': 'commodity', 'signals': 'signals', 'catalog': 'catalog', 'guide': 'guide', 'methodology': 'methodology'}
-SCRIPTS = ('ground', 'core', 'chart', 'picker', 'desk', 'commodity', 'signals', 'catalog', 'guide', 'methodology', 'site')
-STYLES = ('desk', 'guide', 'catalog', 'signals')
+PAGES = {'desk': 'index', 'commodity': 'commodity', 'signals': 'signals', 'contract': 'contract', 'catalog': 'catalog', 'guide': 'guide', 'methodology': 'methodology'}
+SCRIPTS = ('ground', 'core', 'chart', 'picker', 'desk', 'commodity', 'signals', 'contract', 'contract-worker', 'catalog', 'guide', 'methodology', 'site')
+STYLES = ('desk', 'guide', 'catalog', 'signals', 'contract')
 REPO = 'https://github.com/Apex1s/PriceWatch'
 WB_TERMS = 'https://www.worldbank.org/ext/en/legal/terms-conditions/datasets'
 WB_LICENSE = ('The World Bank: Commodity Price Data (the Pink Sheet). Monthly values republished unchanged under the World Bank '
@@ -177,6 +177,7 @@ def write(out, state, full):
         put(f'{name}.js', page((ROOT / 'web' / f'{name}.js').read_text(encoding='utf-8')))
     for name in STYLES:
         shutil.copyfile(ROOT / 'web' / f'{name}.css', out / f'{name}.css')
+    shutil.copyfile(ROOT / 'web/contract.wasm', out / 'contract.wasm')  # the contract simulator's engine (G13)
     put('methodology.txt', (ROOT / 'specs/methodology.txt').read_text(encoding='utf-8-sig'))
     put('brief.txt', brief(full, state['asof'][:10]))
     put('data/state.json', dump(state))

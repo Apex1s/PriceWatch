@@ -40,3 +40,16 @@ test('variant tells series of one commodity apart by terms and place',()=>{const
   assert.equal(v('Eurostat: DAP, EU imports from Morocco',{incoterm:'CIF',location:'EU border'},'dap'),'CIF EU border, from Morocco');
   assert.equal(v('World Bank: Coffee, Arabica',{location:null},'coffee'),'Coffee, Arabica');});
 test('12-month range counts calendar months, not the last 12 values of a broken series',()=>{const s=core.summary({points:[{date:'2020-01-01',value:999},{date:'2026-10-01',value:5},{date:'2026-11-01',value:7}]});assert.equal(s.high12,7);assert.equal(s.months12,2);});
+
+// Contract simulator (spec G13): the committed engine must give the values that sim/sim_tests.blood expects from its source.
+test('contract engine: the published build matches its source',async()=>{
+  const made=k=>({id:['BR.map-ma','BR.sulphur','BR.ammonia'][k],name:'made up',unit:'$/t',points:Array.from({length:140},(_,i)=>({date:`${2015+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-01`,value:300+(i*i*7+i*13+k*29)%97+i}))});
+  const e=(await WebAssembly.instantiate(require('node:fs').readFileSync(require('node:path').join(__dirname,'contract.wasm')),{})).instance.exports;e.__wasm_call_ctors?.();
+  const json=new TextEncoder().encode(JSON.stringify([0,1,2].map(made))),j=e.blood_alloc(json.length,16)>>>0,t=e.blood_alloc(16*8,16)>>>0,o=e.blood_alloc(99*8,16)>>>0;
+  new Uint8Array(e.memory.buffer,j,json.length).set(json);
+  const run=terms=>{new Float64Array(e.memory.buffer,t,16).set(terms);return [e.deal(j,json.length,t,16,2000,7,o,99),new Float64Array(e.memory.buffer,o,99)]};
+  const terms=[6,1000,900,800,500,400,.5,.2,100,10,5,20,25,50,30,700],[code,out]=run(terms);
+  assert.equal(code,0);
+  for(const [i,v] of [[1,478.03911972715497],[2,761.5321412244514],[3,849.5589834721538],[5,2820000],[8,2459552.9968596464],[14,.7265],[16,36],[24,805],[89,2434993.792757104],[97,921.665298819077]])assert.ok(Math.abs(out[i]-v)<=1e-9*Math.abs(v),`value ${i}: ${out[i]}, expected ${v}`);
+  for(const [i,v] of [[0,0],[0,13],[1,0],[3,-1],[6,NaN],[9,101]])assert.equal(run(terms.map((x,k)=>k===i?v:x))[0],1);
+});

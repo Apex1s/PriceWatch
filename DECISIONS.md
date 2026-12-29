@@ -3,3 +3,5 @@ Local modular monolith, no runtime packages, deployment or account required. See
 2026-12-13 (owner, spec G12): a static, read-only copy of the pages and the open series is published on GitHub Pages and rebuilt daily by GitHub Actions. The Python server itself is still never deployed, and licensed series are never published.
 
 2026-12-28 (owner, spec G13): a separate contract risk layer may be written in Blood, in `sim/`. The Python app stays on the standard library and does not depend on it.
+
+2026-12-29 (owner, spec G13): the contract simulator is published as the Contracts page, in the local app and on the public site.

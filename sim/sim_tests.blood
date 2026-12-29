@@ -250,3 +250,25 @@ test "a floor at or above the market price has no fair ceiling" {
     assert close(cost_driver(c, averages(c, sims, 3), sims, 3, 0), 1.0, 1.0e-9)
     assert close(cost_driver(c, averages(c, sims, 3), sims, 3, 1), 0.0, 1.0e-9)
 }
+
+test "the reference case that locks the published browser engine" {
+    // Same made-up prices, terms and values as web/tests.test.js. If a change here is intended, rebuild web/contract.wasm and update both.
+    let json = "["
+    for k in 0..3 {
+        let id = if k == 0 { "BR.map-ma" } else if k == 1 { "BR.sulphur" } else { "BR.ammonia" }
+        json.push("${if k > 0 { "," } else { "" }}{\"id\":\"$id\",\"name\":\"made up\",\"unit\":\"$/t\",\"points\":[")
+        for i in 0..140 {
+            let month = i % 12 + 1
+            json.push("${if i > 0 { "," } else { "" }}{\"date\":\"${2015 + i / 12}-${if month < 10 { "0" } else { "" }}$month-01\",\"value\":${300 + (i * i * 7 + i * 13 + k * 29) % 97 + i}}")
+        }
+        json.push("]}")
+    }
+    json.push("]")
+    let out: Vec<f64> = Vec.filled(OUT, 0.0)
+    let terms: [f64; 16] = [6.0, 1000.0, 900.0, 800.0, 500.0, 400.0, 0.5, 0.2, 100.0, 10.0, 5.0, 20.0, 25.0, 50.0, 30.0, 700.0]
+    let bytes = std.bytes.of_str(json)
+    compute(bytes.view_of(), terms, 2000, 7, mut out)?
+    assert close(out[1], 478.03911972715497, 1.0e-6) && close(out[2], 761.5321412244514, 1.0e-6) && close(out[3], 849.5589834721538, 1.0e-6)
+    assert close(out[5], 2820000.0, 1.0e-3) && close(out[8], 2459552.9968596464, 1.0e-3) && close(out[14], 0.7265, 1.0e-12)
+    assert out[16] == 36.0 && close(out[24], 805.0, 1.0e-9) && close(out[89], 2434993.792757104, 1.0e-3) && close(out[97], 921.665298819077, 1.0e-6)
+}

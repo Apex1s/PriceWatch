@@ -47,6 +47,19 @@ These are averages of everything shipped that month, contract and spot together.
 
 You can also set a price level and get an alert in the app when it is crossed, point at any chart to read a month, compare every series of one commodity, and export charts as CSV or PNG.
 
+## Test a contract before you sign it
+
+On [Contracts](https://apex1s.github.io/PriceWatch/contract), a producer who sells MAP and buys sulphur and ammonia can see:
+
+- the lowest price that loses money in at most 5% of scenarios;
+- the prices that suit both the seller and the buyer;
+- which contract to offer: fixed, following input costs, or market price with a floor and a ceiling;
+- whether a buyer's threat to walk away is real or a bluff, and what to offer.
+
+<img src="docs/img/contract.png" width="760" alt="Contract simulator with example costs: lowest safe price, the range both sides accept, and the contract types compared">
+
+It asks for your costs instead of assuming them, runs entirely on your device, and shows how often its own bands held in the past. The engine is written in [Blood](https://github.com/anomalyco/blood): [how it works](specs/G13-contract-risk.md).
+
 ## Run it
 
 You need Python 3.13 or later. There is nothing else to install.

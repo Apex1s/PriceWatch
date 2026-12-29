@@ -1,5 +1,5 @@
 'use strict';
-// Runs the Blood engine (sim/browser.blood) away from the page, so that typing never freezes.
+// Runs the Blood engine (sim/browser.blood) away from the page (spec G13), so that typing never freezes.
 const TERMS = 16, OUT = 99, RUNS = 20000;
 let api, len, at;
 const read = n => Array.from(new Float64Array(api.memory.buffer, at.out, n));
@@ -7,7 +7,7 @@ const read = n => Array.from(new Float64Array(api.memory.buffer, at.out, n));
 onmessage = async ({ data }) => {
   try {
     if (data.json) {
-      const wasm = await fetch('risk.wasm');
+      const wasm = await fetch('contract.wasm', { cache: 'no-cache' });
       if (!wasm.ok) throw new Error('load');
       api = (await WebAssembly.instantiate(await wasm.arrayBuffer(), {})).instance.exports;
       api.__wasm_call_ctors?.();

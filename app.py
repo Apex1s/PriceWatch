@@ -156,10 +156,10 @@ def make_server(path,port,licensed_config=None):
                 for s in rt.data:
                     p=s['points'][-1];lines.extend([f"{s['name']} | {p['date']}: {p['value']:g} {s['unit']}"]+([s['headline']['text']] if s.get('headline') else [])+[s['basis'],s['source_url'],''])
                 return self.send(200,'\n'.join(lines),'text/plain')
-            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'web/methodology.html','/methodology.txt':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
+            files={'/':ROOT/'web/desk.html','/ops':ROOT/'web/ops.html','/signals':ROOT/'web/signals.html','/guide':ROOT/'web/guide.html','/catalog':ROOT/'web/catalog.html','/commodity':ROOT/'web/commodity.html','/contract':ROOT/'web/contract.html','/crew':ROOT/'ops/crew.html','/methodology':ROOT/'web/methodology.html','/methodology.txt':ROOT/'specs/methodology.txt','/openapi.json':ROOT/'specs/openapi.json'};f=files.get(path)
             if not f:
                 base=(ROOT/'web').resolve(); f=(base/path.lstrip('/')).resolve();
-                if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2'}:return self.send(404,{'error':'Not found'})
+                if base not in f.parents or f.suffix.lower() not in {'.html','.js','.css','.svg','.png','.ico','.mjs','.woff2','.wasm'}:return self.send(404,{'error':'Not found'})
             if not f.is_file():return self.send(404,{'error':'Not found'})
             return self.send(200,f.read_bytes(),mimetypes.guess_type(f.name)[0] or 'application/octet-stream')
         def do_POST(self):

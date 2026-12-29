@@ -1,4 +1,4 @@
-# G13 Contract simulator, in Blood (second version, on `feat/contract-risk`)
+# G13 Contract simulator, in Blood (second version, live since 2026-12-29)
 
 Owner requests, 2026-12-28 and 2026-12-29: a separate layer, written in Blood, that reads PriceWatch's prices and helps negotiate a fertilizer contract. No guesses: every assumption is either measured here or typed by the user.
 
@@ -8,10 +8,10 @@ Owner requests, 2026-12-28 and 2026-12-29: a separate layer, written in Blood, t
 3. Which type of contract should I offer?
 4. If the market falls, is the buyer's threat to leave real, and what should I offer?
 
-It sits beside the app, in `sim/`. The app, its database, its pages and the public site do not change, and Python never needs Blood to run.
+The engine is in `sim/`. The page is `/contract`, named Contracts in the menu, in the local app and on the public site (`web/contract.*`, with the engine already built in `web/contract.wasm`). Python never needs Blood to run, and the database does not change.
 
 ## 2. Inputs
-- **Prices:** Comex Stat series for MAP fob Morocco (sold), sulphur and ammonia (bought). Same source, unit and months; anything else is refused. The user can type other prices for today.
+- **Prices:** Comex Stat series for MAP fob Morocco (sold), sulphur and ammonia (bought). Same source and unit. The page cuts the three histories at the last month they all have, and shows that month; the command line refuses series that end apart. The user can type other prices for today.
 - **Costs:** tonnes of sulphur and ammonia used, and all other costs per tonne. Never assumed: nothing is shown until they are given. The page offers example figures on request and labels them.
 - **Contract:** price (optional), 1 to 12 months, tonnes a month, penalty, each side's cost if the buyer leaves, how each side weighs the worst cases. Those not given are zero.
 
@@ -60,8 +60,8 @@ All are compared with a buyer who leaves whenever that pays: fixed; starting at 
 - The game reproduces an exact solution (fine-grid calculation, independent monthly changes) within 2% on the buyer's gain and about 3% on the monthly prices.
 - A separate Python program, written from this text with its own random numbers, gives the same results within simulation noise.
 - A buyer who also reads 3-month trends would gain at most 1% more than the rule used here.
-- 17 Blood tests. One draws random contracts and checks rules that must always hold.
-- Browser and native engines give identical numbers for the same seed.
+- 18 Blood tests. One draws random contracts and checks rules that must always hold.
+- Browser and native engines give identical numbers for the same seed. One reference case is checked against both the Blood source and the published build, so a stale build is never published.
 
 ## 8. Limits
 - Eleven years of prices are few. A shock with no precedent since 2015 is only covered by the widening.
@@ -85,5 +85,5 @@ Prices, shares, tonnes and months are types with limits, so the compiler refuses
 Blood is pre-alpha and changes without backward compatibility. The version is pinned (0.0.26), nothing outside its standard library is used, and nothing else in PriceWatch depends on it.
 
 ## 11. Next, each needs the owner's OK
-1. Publish the page on the public site (`publish.py` does not copy it today).
-2. A pricing professional checks the terms and the wording on a real, closed contract.
+1. A pricing professional checks the terms and the wording on a real, closed contract.
+2. Other products, when their inputs have open price series.

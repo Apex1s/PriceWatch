@@ -49,6 +49,7 @@ class PublicSite(unittest.TestCase):
         state, full = publish.compute(*self.gather(load)); out = self.tmp / 'site'; publish.write(out, state, full)
         index = (out / 'index.html').read_text(encoding='utf-8')
         self.assertIn('href="./signals"', index); self.assertNotIn('Operations</a>', index); self.assertIn('id="run" type="button" hidden', index); self.assertLess(index.index('site.js'), index.index('desk.js'))
+        self.assertIn('href="./contract"', index); self.assertIn('contract.js', (out / 'contract.html').read_text(encoding='utf-8')); self.assertEqual((out / 'contract.wasm').read_bytes(), (publish.ROOT / 'web/contract.wasm').read_bytes())
         guide = (out / 'guide.html').read_text(encoding='utf-8'); self.assertIn('How fresh is the site', guide); self.assertNotIn('Licensed files are for', guide)
         held = lambda sid: json.loads((out / f'data/series/{sid}.json').read_text(encoding='utf-8'))['license']
         self.assertIn('Not endorsed', held('WB.dap')); self.assertIn('Bloomberg', held('WB.dap')); self.assertIn('CC BY-SA 4.0', held('AR.dap-ma'))

@@ -2,14 +2,8 @@
 
 For a producer who sells MAP and buys sulphur and ammonia: the lowest safe price, the prices both sides can accept, the contract type to offer, and whether a buyer's threat to leave is real. Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method, checks and limits: [specs/G13](../specs/G13-contract-risk.md).
 
-## See it in the browser
-No Blood needed: the engine is already built in `web/risk.wasm`. On Windows, double-click `Start contract simulator.cmd` in the main folder. Elsewhere:
-
-```
-python sim/serve.py
-```
-
-It opens <http://127.0.0.1:8790>. The page reads the day's prices from the `data` branch of this repository.
+## See it
+On the **Contracts** page of the [live site](https://apex1s.github.io/PriceWatch/contract), or of the local app (`python app.py`, then <http://127.0.0.1:8765/contract>). No Blood needed: the engine is already built in `web/contract.wasm`.
 
 ## Command line
 Needs Blood 0.0.26 and Clang 16 or later. Blood's Windows version is experimental; Linux or WSL is safer.
@@ -26,10 +20,10 @@ blood run -- --help
 ## Work on it
 ```
 blood check && blood lint && blood test
-blood build sim --target wasm32-unknown-unknown --emit cdylib --release -o web/risk.wasm
+blood build sim --target wasm32-unknown-unknown --emit cdylib --release -o ../web/contract.wasm
 ```
 
-Rebuild `risk.wasm` after any change to the engine. The build needs `wasm-ld`.
+Rebuild `web/contract.wasm` after any change to the engine; the build needs `wasm-ld`. `web/tests.test.js` and `sim_tests.blood` check the same reference case, so a stale build fails the tests and is never published.
 
 | File | Holds |
 |---|---|
@@ -39,5 +33,5 @@ Rebuild `risk.wasm` after any change to the engine. The build needs `wasm-ld`.
 | `game.blood` | Negotiation, walk-away game, contract types |
 | `main.blood` | Command line and report |
 | `browser.blood` | The same engine for the page |
-| `web/` | The page; `worker.js` runs the engine |
+| `../web/contract.*` | The page; `contract-worker.js` runs the engine |
 | `sim_tests.blood` | Tests, on made-up prices |

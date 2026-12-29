@@ -37,23 +37,25 @@ pub fn month_name(m: i64) -> str {
     "${m / 12}-$pad$mm"
 }
 
-/// The series called `id`, checked: every price valid, months strictly increasing.
-pub fn pick(all: Vec<RawSeries>, id: str) -> Series fails { BadData } {
-    for raw in all {
-        if raw.id == id {
-            let obs: Vec<Obs> = []
-            for p in raw.points {
-                let .Some(price) = Price.check(p.value) else { fail BadData { why: "$id has an invalid price on ${p.date}" } }
-                let month = month_of(p.date)?
-                if obs.len() > 0 && obs[obs.len() - 1].month >= month {
-                    fail BadData { why: "$id has months out of order at ${p.date}" }
-                }
-                obs.push(Obs { month, price })
-            }
-            if obs.len() == 0 { fail BadData { why: "$id is empty" } }
-            return Series { id: raw.id.clone(), name: raw.name.clone(), unit: raw.unit.clone(), obs }
+/// A series, checked: every price valid, months strictly increasing.
+pub fn check(raw: RawSeries) -> Series fails { BadData } {
+    let id = raw.id.clone()
+    let obs: Vec<Obs> = []
+    for p in raw.points {
+        let .Some(price) = Price.check(p.value) else { fail BadData { why: "$id has an invalid price on ${p.date}" } }
+        let month = month_of(p.date)?
+        if obs.len() > 0 && obs[obs.len() - 1].month >= month {
+            fail BadData { why: "$id has months out of order at ${p.date}" }
         }
+        obs.push(Obs { month, price })
     }
+    if obs.len() == 0 { fail BadData { why: "$id is empty" } }
+    Series { id, name: raw.name.clone(), unit: raw.unit.clone(), obs }
+}
+
+/// The series called `id`, checked.
+pub fn pick(all: Vec<RawSeries>, id: str) -> Series fails { BadData } {
+    for i in 0..all.len() { if all[i].id == id { return check(all[i])? } }
     fail BadData { why: "series $id is not in the file" }
 }
 

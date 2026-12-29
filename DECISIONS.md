@@ -5,3 +5,5 @@ Local modular monolith, no runtime packages, deployment or account required. See
 2026-12-28 (owner, spec G13): a separate contract risk layer may be written in Blood, in `sim/`. The Python app stays on the standard library and does not depend on it.
 
 2026-12-29 (owner, spec G13): the contract simulator is published as the Contracts page, in the local app and on the public site.
+
+2026-12-29 (owner, spec G13): the contract simulator covers any product and its inputs, not only MAP.

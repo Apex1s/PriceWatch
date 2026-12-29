@@ -84,6 +84,10 @@ const PW = (() => {
   // Row label inside a commodity group: the terms and place (or route) that tell its series apart; the plain name elsewhere.
   function variant(s,commodity){const d=s.descriptors||{},name=String(s.name||s.id).replace(/^(U\.S\. PPI|World Bank|Eurostat|Comex Stat|INDEC): /,''),place=d.route||[d.incoterm,d.location].filter(Boolean).join(' ');
     const into=/imports? into ([A-Z][a-z]+)/.exec(name),from=/imports from (.+)$/.exec(name),label=FIRST.includes(commodity)&&place?place+(from?', from '+from[1]:into&&!place.includes(into[1])?', to '+into[1]:''):name;return {label,source:source(s.id).short};}
-  return {points,niceTicks,monthTicks,pickerGroups,variant,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,source,SOURCES,publisher,commodities,catalogRow,matches};
+  // G13: which series the contract simulator can use, and in what unit. Kilogram prices are shown per tonne; currencies are never converted.
+  const PER={t:['t','a tonne'],mt:['t','a tonne'],kg:['t','a tonne',1000],bbl:['bbl','a barrel'],mmbtu:['mmbtu','per mmbtu'],'troy oz':['oz','an ounce'],'cubic meter':['m³','a cubic metre']};
+  function priceUnit(u){const [c,p]=String(u||'').split('/'),cur={'$':'$',usd:'$',eur:'€'}[c.trim().toLowerCase()],per=PER[String(p||'').trim().toLowerCase()];return cur&&per?{cur,per:per[0],each:per[1],factor:per[2]||1}:null;}
+  function usable(s,today=new Date()){const m=s&&s.summary;return !!(m&&m.last&&priceUnit(s.unit)&&(m.count===undefined||m.count>=72)&&age(m.last.date,today)<=6);}
+  return {priceUnit,usable,points,niceTicks,monthTicks,pickerGroups,variant,resample,csv,ordered,merge,target,signal,worker,link,age,ageText,palette,summary,stale,brief,citations,replayPlan,replayState,MARKETS,unitKey,unitGroups,identity,source,SOURCES,publisher,commodities,catalogRow,matches};
 })();
 if(typeof module!=='undefined') module.exports=PW;

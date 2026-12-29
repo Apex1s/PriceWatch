@@ -49,7 +49,7 @@ You can also set a price level and get an alert in the app when it is crossed, p
 
 ## Test a contract before you sign it
 
-On [Contracts](https://apex1s.github.io/PriceWatch/contract), a producer who sells MAP and buys sulphur and ammonia can see:
+On [Contracts](https://apex1s.github.io/PriceWatch/contract), choose what you sell and what it is made from: MAP from sulphur and ammonia, urea from gas, feed from maize and soybean meal, or any of about 80 commodities. You then see:
 
 - the lowest price that loses money in at most 5% of scenarios;
 - the prices that suit both the seller and the buyer;

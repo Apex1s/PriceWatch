@@ -1,6 +1,6 @@
 # Contract simulator
 
-For a producer who sells MAP and buys sulphur and ammonia: the lowest safe price, the prices both sides can accept, the contract type to offer, and whether a buyer's threat to leave is real. Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method, checks and limits: [specs/G13](../specs/G13-contract-risk.md).
+For any product and what it is made from: the lowest safe price, the prices both sides can accept, the contract type to offer, and whether a buyer's threat to leave is real. Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method, checks and limits: [specs/G13](../specs/G13-contract-risk.md).
 
 ## See it
 On the **Contracts** page of the [live site](https://apex1s.github.io/PriceWatch/contract), or of the local app (`python app.py`, then <http://127.0.0.1:8765/contract>). No Blood needed: the engine is already built in `web/contract.wasm`.

@@ -68,3 +68,16 @@
   .contract input { border-color: transparent !important; outline: 0 !important; background: none !important; }
 }
 @media (prefers-reduced-motion: reduce) { #results { transition: none; } }
+
+/* Product and inputs */
+.contract select { width: 100%; min-width: 0; font: 600 15px var(--sans); color: var(--ink); background: var(--surface-hi); border: 1px solid var(--idle); border-radius: var(--s1); padding: var(--s2); }
+.contract select:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+#terms fieldset > .soft { margin: 0 0 var(--s2); }
+#sell { margin-bottom: var(--s2); }
+.input { border: 1px solid var(--line); border-radius: var(--s1); background: var(--surface); padding: var(--s3); margin-bottom: var(--s2); }
+.input .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); margin-bottom: var(--s1); }
+.input .row button { font-weight: 400; font-size: 13px; border-color: var(--line); padding: var(--s1) var(--s2); }
+.input .soft { margin: 0; font-size: 13px; }
+.input .in b { width: 52px; }
+.contract .space { margin-top: var(--s3); }
+@media print { .input .row button, #add { display: none; } .input { break-inside: avoid; } }

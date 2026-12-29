@@ -7,7 +7,7 @@ pub const MIN_CHANGES: u64 = 60
 pub const STRETCH: u64 = 12
 /// Every swing is this much larger than history. Measured, not chosen: see the calibration in specs/G13.
 pub const WIDEN: f64 = 1.5
-/// The record trains on at most this many changes, about what the three series hold today.
+/// Scenarios and the record use at most this many of the latest changes: the setting that was tested (specs/G13).
 pub const TRAINING: u64 = 138
 
 /// Monthly changes that all series share, one row a month, centred on zero and widened.
@@ -42,7 +42,9 @@ pub fn history(all: Vec<Series>) -> History fails { BadData } {
     }
     let count = raw.len() / n
     if count < MIN_CHANGES { fail BadData { why: "the series share only $count monthly changes; $MIN_CHANGES are needed" } }
-    prepare(n, raw)
+    let recent: Vec<f64> = []
+    for i in ((if count > TRAINING { count - TRAINING } else { 0 }) * n)..raw.len() { recent.push(raw[i]) }
+    prepare(n, recent)
 }
 
 /// One scenario before levelling: `months` rows of `n` prices.
@@ -100,16 +102,21 @@ fn level(mut out: Vec<f64>, start: [f64], runs: u64, size: u64, n: u64) {
 pub struct Record { held: u64, over: u64, tried: u64 }
 
 /// Replays history: from each past month, using earlier months only, draws the band that should hold 90%
-/// of the average price of the next `months` months, and counts how often it did.
-pub fn record(s: Series, months: u64) -> Record {
+/// of the average price of the next `months` months, and counts how often it did. Tests every past month, or evenly
+/// spaced ones when there are more than `most`.
+pub fn record(s: Series, months: u64, most: u64) -> Record {
     let all = changes(s)
     let r = Record { held: 0, over: 0, tried: 0 }
     let end = last(s).month
     let used: u64 = 0
+    let turn: u64 = 0
+    let every = s.obs.len() / most + 1
     for at in 0..s.obs.len() {
         let now = s.obs[at]
         while used < all.len() && all[used].month <= now.month { used += 1 }
         if used < MIN_CHANGES || now.month + months.to_i64() > end { continue }
+        turn += 1
+        if (turn - 1) % every != 0 { continue }
         let raw: Vec<f64> = []
         for i in (if used > TRAINING { used - TRAINING } else { 0 })..used { raw.push(all[i].value) }
         let h = prepare(1, raw)

@@ -124,7 +124,7 @@ def summary(s):
     if not p: return None
     last=p[-1]; prev=p[-2] if len(p)>1 else None; n=lambda d: int(d[:4])*12+int(d[5:7]); year=[x['value'] for x in p if n(x['date'])>n(last['date'])-12]
     return dict(last=last,prev=prev,change=last['value']-prev['value'] if prev else None,pct=(last['value']-prev['value'])/prev['value']*100 if prev else None,
-                low12=min(year),high12=max(year),months12=len(year),flags=len(s['flags']),lastFlag=s['flags'][-1] if s['flags'] else None)
+                low12=min(year),high12=max(year),months12=len(year),count=len(p),flags=len(s['flags']),lastFlag=s['flags'][-1] if s['flags'] else None)
 
 def scheduled_refresh(rt,wait=time.sleep,retry=60):
     """Start the daily refresh; if a run is in progress, wait for it instead of skipping a whole day."""

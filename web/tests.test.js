@@ -43,13 +43,20 @@ test('12-month range counts calendar months, not the last 12 values of a broken 
 
 // Contract simulator (spec G13): the committed engine must give the values that sim/sim_tests.blood expects from its source.
 test('contract engine: the published build matches its source',async()=>{
-  const made=k=>({id:['BR.map-ma','BR.sulphur','BR.ammonia'][k],name:'made up',unit:'$/t',points:Array.from({length:140},(_,i)=>({date:`${2015+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-01`,value:300+(i*i*7+i*13+k*29)%97+i}))});
+  const made=(id,k)=>({id,name:'made up',unit:'$/t',points:Array.from({length:140},(_,i)=>({date:`${2015+Math.floor(i/12)}-${String(i%12+1).padStart(2,'0')}-01`,value:300+(i*i*7+i*13+k*29)%97+i}))});
   const e=(await WebAssembly.instantiate(require('node:fs').readFileSync(require('node:path').join(__dirname,'contract.wasm')),{})).instance.exports;e.__wasm_call_ctors?.();
-  const json=new TextEncoder().encode(JSON.stringify([0,1,2].map(made))),j=e.blood_alloc(json.length,16)>>>0,t=e.blood_alloc(16*8,16)>>>0,o=e.blood_alloc(99*8,16)>>>0;
-  new Uint8Array(e.memory.buffer,j,json.length).set(json);
-  const run=terms=>{new Float64Array(e.memory.buffer,t,16).set(terms);return [e.deal(j,json.length,t,16,2000,7,o,99),new Float64Array(e.memory.buffer,o,99)]};
-  const terms=[6,1000,900,800,500,400,.5,.2,100,10,5,20,25,50,30,700],[code,out]=run(terms);
-  assert.equal(code,0);
-  for(const [i,v] of [[1,478.03911972715497],[2,761.5321412244514],[3,849.5589834721538],[5,2820000],[8,2459552.9968596464],[14,.7265],[16,36],[24,805],[89,2434993.792757104],[97,921.665298819077]])assert.ok(Math.abs(out[i]-v)<=1e-9*Math.abs(v),`value ${i}: ${out[i]}, expected ${v}`);
-  for(const [i,v] of [[0,0],[0,13],[1,0],[3,-1],[6,NaN],[9,101]])assert.equal(run(terms.map((x,k)=>k===i?v:x))[0],1);
+  const run=(ids,terms)=>{const json=new TextEncoder().encode(JSON.stringify(ids.map(made))),j=e.blood_alloc(json.length,16)>>>0,t=e.blood_alloc(terms.length*8,16)>>>0,o=e.blood_alloc(109*8,16)>>>0;
+    new Uint8Array(e.memory.buffer,j,json.length).set(json);new Float64Array(e.memory.buffer,t,terms.length).set(terms);return [e.deal(j,json.length,t,terms.length,2000,7,o,109),new Float64Array(e.memory.buffer,o,109).slice()]};
+  const same=(ids,terms,want)=>{const [code,out]=run(ids,terms);assert.equal(code,0);for(const [i,v] of want)assert.ok(Math.abs(out[i]-v)<=1e-9*Math.max(1,Math.abs(v)),`value ${i}: ${out[i]}, expected ${v}`);};
+  const terms=[6,1000,900,100,10,5,20,25,50,30,700,1,800,500,400,.5,.2];
+  same(['a','b','c'],terms,[[1,478.702835434002],[2,762.5670011340366],[3,851.6161841136146],[5,2820000],[8,2464773.766998803],[14,.7305],[16,36],[24,805],[95,2449058.1429523053],[103,923.0385768117858],[104,.9849520617651891]]);
+  same(['b','c'],[6,1000,900,100,0,0,0,0,0,0,0,0,500,400,.5,.2],[[1,484.5322029774825],[2,0],[5,2820000],[14,0],[95,2820000],[104,.9572112288503987]]);
+  for(const [i,v] of [[0,0],[0,13],[1,0],[2,-1],[3,NaN],[4,101],[12,0],[15,-1],[16,1001]])assert.equal(run(['a','b','c'],terms.map((x,k)=>k===i?v:x))[0],1,`term ${i} = ${v}`);
+  assert.equal(run(['a','b','c'],terms.slice(0,-1))[0],1);
+});
+test('contract simulator: usable series, and the unit each price is shown in',()=>{
+  assert.deepEqual(core.priceUnit('$/mt'),{cur:'$',per:'t',each:'a tonne',factor:1});assert.equal(core.priceUnit('$/kg').factor,1000);assert.equal(core.priceUnit('EUR/t').cur,'€');assert.equal(core.priceUnit('$/mmbtu').per,'mmbtu');
+  for(const u of ['Index (1982=100)','cents/sheet','$/dmtu','',null])assert.equal(core.priceUnit(u),null);
+  const now=new Date(Date.UTC(2026,11,29)),s=(unit,date,count)=>({unit,summary:{last:{date,value:1},count}});
+  assert.ok(core.usable(s('$/t','2026-11-01',137),now));assert.ok(!core.usable(s('$/t','2026-09-01',44),now));assert.ok(!core.usable(s('$/mt','2020-08-01',728),now));assert.ok(!core.usable(s('Index (1982=100)','2026-11-01',119),now));assert.ok(!core.usable({unit:'$/t'},now));
 });

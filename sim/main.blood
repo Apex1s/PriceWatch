@@ -4,15 +4,15 @@ namespace sim
 pub const USAGE: str = """
 Contract risk simulator. Reads a PriceWatch series file and prints a report.
 
-  blood run --release -- --file FILE --buy ID=TONNES --other COST [options]
+  blood run --release -- --file FILE --buy ID=AMOUNT --other COST [options]
 
   --file FILE        PriceWatch series file (comexstat.json on the data branch)
-  --buy ID=TONNES    input used per tonne sold; repeat, for example BR.sulphur=0.5
-  --other COST       all other costs per tonne sold
+  --buy ID=AMOUNT    input used per unit sold, in the input's own unit; repeat, for example BR.sulphur=0.5
+  --other COST       all other costs per unit sold
   --sell ID          product sold                          (BR.map-ma)
-  --price PRICE      fixed selling price per tonne; without it, only the limits are given
+  --price PRICE      fixed selling price; without it, only the limits are given
   --months N         length, 1 to 12                       (12)
-  --tonnes N         tonnes a month                        (10000)
+  --tonnes N         units sold a month                      (10000)
   --start ID=PRICE   your own price today; repeat          (latest in the file)
 
 Negotiation, all zero unless given:
@@ -34,6 +34,9 @@ The model's own record, for any series in a file:
   blood run --release -- --record MONTHS --file FILE --ids ID,ID
 
 """
+
+/// The command line tests every past month.
+pub const EVERY: u64 = 1000000
 
 pub struct BadOption { why: str }
 
@@ -134,7 +137,7 @@ pub fn options(args: Vec<str>) -> Options fails { BadOption } {
     if buys.len() > 7 { fail BadOption { why: "at most 7 inputs" } }
     let uses: Vec<Use> = []
     for i in 0..buys.len() {
-        let .Some(u) = Use.check(buys[i].amount) else { fail BadOption { why: "--buy ${buys[i].id} must be 0 to 10 tonnes" } }
+        let .Some(u) = Use.check(buys[i].amount) else { fail BadOption { why: "--buy ${buys[i].id} must be 0 to 1000" } }
         if buys[i].id == sell { fail BadOption { why: "$sell is both sold and bought" } }
         for j in 0..i { if buys[j].id == buys[i].id { fail BadOption { why: "${buys[i].id} is bought twice" } } }
         uses.push(u)
@@ -145,14 +148,13 @@ pub fn options(args: Vec<str>) -> Options fails { BadOption } {
     }
 }
 
-/// Refuses series that cannot be compared: different units, or ending in different months.
-pub fn aligned(all: Vec<Series>) fails { BadData } {
-    let end = last(all[0]).month
+/// "$" for "$/t" or "$/bbl", "EUR" for "EUR/t".
+pub fn currency(s: Series) -> str { s.unit.split("/")[0].clone() }
+
+/// Refuses series in different currencies. Units may differ: an input's quantity is counted in that input's own unit.
+pub fn same_currency(all: Vec<Series>) fails { BadData } {
     for s in all {
-        if s.unit != all[0].unit { fail BadData { why: "${s.id} is in ${s.unit}, ${all[0].id} in ${all[0].unit}; nothing is converted" } }
-        if last(s).month != end {
-            fail BadData { why: "${s.id} ends in ${month_name(last(s).month)}, ${all[0].id} in ${month_name(end)}; use series that end together" }
-        }
+        if currency(s) != currency(all[0]) { fail BadData { why: "${s.id} is in ${s.unit}, ${all[0].id} in ${all[0].unit}; currencies are not converted" } }
     }
 }
 
@@ -212,16 +214,16 @@ pub fn report(o: Options, all: Vec<Series>, start: Vec<f64>, h: History) -> str 
     let unit = all[0].unit
     let sims = paths(h, start.view_of(), months, runs, o.seed)
     let a = averages(c, sims, h.n)
-    let s = "CONTRACT   prices up to ${month_name(last(all[0]).month)}, ${money(runs.to_f64(), 0)} scenarios, seed ${o.seed}\n"
-    s.push("Sell ${money(tonnes, 0)} t a month for $months months: ${all[0].name}, ${money(start[0], 2)} $unit today\n")
+    let s = "CONTRACT   ${money(runs.to_f64(), 0)} scenarios, seed ${o.seed}\n"
+    s.push("Sell ${money(tonnes, 0)} a month for $months months: ${all[0].name}, ${money(start[0], 2)} $unit, ${month_name(last(all[0]).month)}\n")
     for i in 1..all.len() {
         let u: f64 = c.uses[i - 1]
-        s.push("Buy ${std.text.fmt_f64_fixed(u, 3)} t per tonne sold: ${all[i].name}, ${money(start[i], 2)} $unit today\n")
+        s.push("Buy ${std.text.fmt_f64_fixed(u, 3)} for each unit sold: ${all[i].name}, ${money(start[i], 2)} ${all[i].unit}, ${month_name(last(all[i]).month)}\n")
     }
     let others: f64 = c.other
     s.push("Other costs: ${money(others, 2)} $unit\n\nTHE MODEL'S RECORD   band meant to hold 90% of $months-month average prices\n")
     for x in all {
-        let r = record(x, months)
+        let r = record(x, months, EVERY)
         if r.tried > 0 { s.push("  ${x.id}: held ${r.held} of ${r.tried} past cases (${pct(r.held.to_f64() / r.tried.to_f64())}), ${r.over} ended above it\n") }
     }
     let z = zone(a, o.seller_care, o.buyer_care, o.passed_on)
@@ -278,7 +280,7 @@ pub fn records(args: Vec<str>) -> str needs { std.sys.Fs } fails { BadOption, Ba
     let held: u64 = 0
     let tried: u64 = 0
     for id in args[5].split(",") {
-        let r = record(pick(raw, id)?, months)
+        let r = record(pick(raw, id)?, months, EVERY)
         held += r.held
         tried += r.tried
         if r.tried > 0 { out.push("  $id: held ${r.held} of ${r.tried} (${pct(r.held.to_f64() / r.tried.to_f64())}), ${r.over} ended above\n") } else { out.push("  $id: too short to test\n") }
@@ -293,7 +295,7 @@ pub fn run(args: Vec<str>) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { 
     let raw = std.json.decode<Vec<RawSeries>>(std.sys.Fs.read_text(o.file)?)?
     let all: Vec<Series> = [pick(raw, o.sell)?]
     for b in o.buys { all.push(pick(raw, b.id)?) }
-    aligned(all)?
+    same_currency(all)?
     let start = starting(all, o.starts)?
     let h = history(all)?
     report(o, all, start, h)

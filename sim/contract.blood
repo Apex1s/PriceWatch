@@ -4,8 +4,8 @@ namespace sim
 /// 12 months is the longest length at which the model holds 90% on long price histories (specs/G13, section 3).
 pub type Months = u64 where self >= 1 && self <= 12
 pub type Tonnes = f64 where self > 0.0 && self <= 1.0e8
-/// Tonnes of an input used per tonne sold.
-pub type Use = f64 where self >= 0.0 && self <= 10.0
+/// How much of an input is used for each unit sold, in the input's own unit (tonnes, barrels, mmbtu...).
+pub type Use = f64 where self >= 0.0 && self <= 1000.0
 /// Dollars per tonne, zero or more.
 pub type Cost = f64 where self >= 0.0 && self <= 1.0e9
 /// Zero to one.

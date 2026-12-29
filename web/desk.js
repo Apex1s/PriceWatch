@@ -120,7 +120,7 @@
     $('detailCap').textContent = [d.commodity_label, PW.source(meta.id).short, d.price_type].filter(Boolean).join(' · ');
     $('detailTitle').textContent = short(meta); document.title = 'PriceWatch · ' + short(meta);
     $('actions').innerHTML = (same.length > 1 ? `<a class="btn" href="/commodity?c=${encodeURIComponent(d.commodity)}">Compare ${same.length} ${esc(d.commodity_label)} series</a>` : '') +
-      `<a class="btn" href="/signals?s=${encodeURIComponent(meta.id)}">Set an alert</a><button type="button" data-get="csv">CSV</button><button type="button" data-get="png">PNG</button>`;
+      `<a class="btn" href="/signals?s=${encodeURIComponent(meta.id)}">Set an alert</a>${PW.usable(meta) ? `<a class="btn" href="/contract?sell=${encodeURIComponent(meta.id)}">Test a contract</a>` : ''}<button type="button" data-get="csv">CSV</button><button type="button" data-get="png">PNG</button>`;
     renderKpis(meta);
     $('spans').innerHTML = SPANS.map(([n, l]) => `<button type="button" data-span="${n}" aria-pressed="${n === span}">${l}</button>`).join('');
     const key = cacheKey(meta.id), s = full.get(key); loaded = s || null;

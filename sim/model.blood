@@ -1,0 +1,140 @@
+/// Price scenarios made of real pieces of history, and the model's own record. Method: specs/G13, section 3.
+namespace sim
+
+/// Fewest shared monthly changes the model accepts.
+pub const MIN_CHANGES: u64 = 60
+/// A scenario follows real history for this many months on average, then jumps to another date.
+pub const STRETCH: u64 = 12
+/// Every swing is this much larger than history. Measured, not chosen: see the calibration in specs/G13.
+pub const WIDEN: f64 = 1.5
+/// The record trains on at most this many changes, about what the three series hold today.
+pub const TRAINING: u64 = 138
+
+/// Monthly changes that all series share, one row a month, centred on zero and widened.
+pub struct History { n: u64, rows: Vec<f64> }
+
+pub fn months_in(h: History) -> u64 { h.rows.len() / h.n }
+
+/// Centres each column on zero, so that no past trend is carried into the future, and widens it.
+fn prepare(n: u64, raw: Vec<f64>) -> History {
+    let count = raw.len() / n
+    let rows: Vec<f64> = Vec.filled(raw.len(), 0.0)
+    for i in 0..n {
+        let t = 0.0
+        for r in 0..count { t += raw[r * n + i] }
+        let centre = t / count.to_f64()
+        for r in 0..count { rows[r * n + i] = (raw[r * n + i] - centre) * WIDEN }
+    }
+    History { n, rows }
+}
+
+pub fn history(all: Vec<Series>) -> History fails { BadData } {
+    let n = all.len()
+    let cols: Vec<Vec<Change>> = []
+    for s in all { cols.push(changes(s)) }
+    let raw: Vec<f64> = []
+    for c in cols[0] {
+        let row: Vec<f64> = [c.value]
+        for k in 1..n {
+            for d in cols[k] { if d.month == c.month { row.push(d.value) } }
+        }
+        if row.len() == n { for v in row { raw.push(v) } }
+    }
+    let count = raw.len() / n
+    if count < MIN_CHANGES { fail BadData { why: "the series share only $count monthly changes; $MIN_CHANGES are needed" } }
+    prepare(n, raw)
+}
+
+/// One scenario before levelling: `months` rows of `n` prices.
+fn one_path(h: History, start: [f64], months: u64, seed: u64, k: u64, mut out: [f64]) {
+    let n = h.n
+    let count = months_in(h)
+    let rng = std.rand.seeded(std.rand.splitmix_word(seed, k))
+    let at = rng.below(count)
+    for m in 0..months {
+        for i in 0..n {
+            let before = if m == 0 { start[i] } else { out[(m - 1) * n + i] }
+            out[m * n + i] = before * std.f64.exp(h.rows[at * n + i])
+        }
+        at = if rng.below(STRETCH) == 0 { rng.below(count) } else { (at + 1) % count }
+    }
+}
+
+/// `runs` scenarios of `months` rows of `n` prices. Each month is levelled so that the average
+/// price over all scenarios is the starting price: the model has no opinion on direction.
+/// The result does not depend on the number of threads.
+pub fn paths(h: History, start: [f64], months: u64, runs: u64, seed: u64) -> Vec<f64> needs { std.tasks.Tasks } {
+    let n = h.n
+    let size = months * n
+    let block: u64 = 500
+    let out: Vec<f64> = Vec.filled(runs * size, 0.0)
+    std.tasks.par_for_chunks_mut(mut out, block * size) { at, mut chunk =>
+        for r in 0..(chunk.len() / size) {
+            one_path(h, start, months, seed, at * block + r, mut chunk[r * size..(r + 1) * size])
+        }
+    }
+    level(mut out, start, runs, size, n)
+    out
+}
+
+/// The same on one thread, for the browser.
+pub fn paths_here(h: History, start: [f64], months: u64, runs: u64, seed: u64) -> Vec<f64> {
+    let n = h.n
+    let size = months * n
+    let out: Vec<f64> = Vec.filled(runs * size, 0.0)
+    for r in 0..runs { one_path(h, start, months, seed, r, mut out.items.slice_mut(r * size, (r + 1) * size)) }
+    level(mut out, start, runs, size, n)
+    out
+}
+
+fn level(mut out: Vec<f64>, start: [f64], runs: u64, size: u64, n: u64) {
+    for j in 0..size {
+        let t = 0.0
+        for r in 0..runs { t += out[r * size + j] }
+        let f = start[j % n] * runs.to_f64() / t
+        for r in 0..runs { out[r * size + j] = out[r * size + j] * f }
+    }
+}
+
+@derive(Copy)
+pub struct Record { held: u64, over: u64, tried: u64 }
+
+/// Replays history: from each past month, using earlier months only, draws the band that should hold 90%
+/// of the average price of the next `months` months, and counts how often it did.
+pub fn record(s: Series, months: u64) -> Record {
+    let all = changes(s)
+    let r = Record { held: 0, over: 0, tried: 0 }
+    let end = last(s).month
+    let used: u64 = 0
+    for at in 0..s.obs.len() {
+        let now = s.obs[at]
+        while used < all.len() && all[used].month <= now.month { used += 1 }
+        if used < MIN_CHANGES || now.month + months.to_i64() > end { continue }
+        let raw: Vec<f64> = []
+        for i in (if used > TRAINING { used - TRAINING } else { 0 })..used { raw.push(all[i].value) }
+        let h = prepare(1, raw)
+        let start: f64 = now.price
+        let sims = paths_here(h, [start], months, 1000, 1)
+        // Only the months that have a price are averaged, in history and in the scenarios alike.
+        let seen: Vec<u64> = []
+        let real = 0.0
+        let j = at + 1
+        while j < s.obs.len() && s.obs[j].month <= now.month + months.to_i64() {
+            let p: f64 = s.obs[j].price
+            real += p
+            seen.push((s.obs[j].month - now.month - 1).to_u64())
+            j += 1
+        }
+        if seen.len() == 0 { continue }
+        let average: Vec<f64> = []
+        for k in 0..1000 {
+            let t = 0.0
+            for m in seen { t += sims[k * months + m] }
+            average.push(t)
+        }
+        let band = sorted(average)
+        r.tried += 1
+        if real > percentile(band, 95) { r.over += 1 } else if real >= percentile(band, 5) { r.held += 1 }
+    }
+    r
+}

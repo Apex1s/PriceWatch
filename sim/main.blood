@@ -1,0 +1,319 @@
+/// Command line: reads the options and a PriceWatch series file, prints the report.
+namespace sim
+
+pub const USAGE: str = """
+Contract risk simulator. Reads a PriceWatch series file and prints a report.
+
+  blood run --release -- --file FILE --buy ID=TONNES --other COST [options]
+
+  --file FILE        PriceWatch series file (comexstat.json on the data branch)
+  --buy ID=TONNES    input used per tonne sold; repeat, for example BR.sulphur=0.5
+  --other COST       all other costs per tonne sold
+  --sell ID          product sold                          (BR.map-ma)
+  --price PRICE      fixed selling price per tonne; without it, only the limits are given
+  --months N         length, 1 to 12                       (12)
+  --tonnes N         tonnes a month                        (10000)
+  --start ID=PRICE   your own price today; repeat          (latest in the file)
+
+Negotiation, all zero unless given:
+  --seller-care PCT  weight the seller gives to the worst 5% of cases
+  --buyer-care PCT   the same for the buyer
+  --passed-on PCT    share of price moves the buyer passes on to customers
+
+If the buyer can walk away, all zero unless given:
+  --penalty PCT      paid by the buyer on each tonne not taken, as a share of the price
+  --switching COST   what changing supplier costs the buyer, per tonne
+  --resale COST      what finding another customer costs the seller, per tonne
+
+  --floor PRICE      also compare a market price with this floor and the ceiling that pays for it
+
+  --runs N           scenarios, 1000 to 1000000            (20000)
+  --seed N           same seed, same result                (1)
+
+The model's own record, for any series in a file:
+  blood run --release -- --record MONTHS --file FILE --ids ID,ID
+
+"""
+
+pub struct BadOption { why: str }
+
+pub struct Buy { id: str, amount: f64 }
+
+pub struct Options {
+    file: str, sell: str, buys: Vec<Buy>, starts: Vec<Buy>, contract: Contract, price: Option<Price>,
+    seller_care: Share, buyer_care: Share, passed_on: Share, exit: Exit, floor: Option<Price>, runs: Runs, seed: u64,
+}
+
+fn number(flag: str, text: str) -> f64 fails { BadOption } {
+    let v = std.num.parse_f64(text) catch { _ => fail BadOption { why: "$flag needs a number, not $text" } }
+    if !std.f64.is_finite(v) { fail BadOption { why: "$flag needs a number, not $text" } }
+    v
+}
+
+fn whole(flag: str, text: str) -> u64 fails { BadOption } {
+    std.num.parse_u64(text) catch { _ => fail BadOption { why: "$flag needs a whole number, not $text" } }
+}
+
+fn pair(flag: str, text: str) -> Buy fails { BadOption } {
+    let parts = text.split("=")
+    if parts.len() != 2 { fail BadOption { why: "$flag needs ID=NUMBER, not $text" } }
+    Buy { id: parts[0].clone(), amount: number(flag, parts[1])? }
+}
+
+fn share(flag: str, text: str) -> Share fails { BadOption } {
+    let .Some(s) = Share.check(number(flag, text)? / 100.0) else { fail BadOption { why: "$flag must be 0 to 100" } }
+    s
+}
+
+fn cost(flag: str, text: str) -> Cost fails { BadOption } {
+    let .Some(c) = Cost.check(number(flag, text)?) else { fail BadOption { why: "$flag must be zero or more" } }
+    c
+}
+
+pub fn options(args: Vec<str>) -> Options fails { BadOption } {
+    let file = ""
+    let sell = "BR.map-ma"
+    let buys: Vec<Buy> = []
+    let starts: Vec<Buy> = []
+    let price: Option<Price> = .None
+    let other: Option<Cost> = .None
+    let months: Months = 12
+    let tonnes = Tonnes(10000.0)
+    let seller_care = Share(0.0)
+    let buyer_care = Share(0.0)
+    let passed_on = Share(0.0)
+    let penalty = Share(0.0)
+    let switching = Cost(0.0)
+    let resale = Cost(0.0)
+    let floor: Option<Price> = .None
+    let runs: Runs = 20000
+    let seed: u64 = 1
+    if args.len() % 2 != 0 { fail BadOption { why: "every option needs a value" } }
+    for i in 0..(args.len() / 2) {
+        let flag = args[i * 2].clone()
+        let v = args[i * 2 + 1].clone()
+        match flag {
+            "--file" => { file = v }
+            "--sell" => { sell = v }
+            "--buy" => { buys.push(pair(flag, v)?) }
+            "--start" => { starts.push(pair(flag, v)?) }
+            "--price" => {
+                price = Price.check(number(flag, v)?)
+                if price.is_none() { fail BadOption { why: "--price must be above zero" } }
+            }
+            "--other" => { other = .Some(cost(flag, v)?) }
+            "--months" => {
+                let .Some(m) = Months.check(whole(flag, v)?) else { fail BadOption { why: "--months must be 1 to 12" } }
+                months = m
+            }
+            "--tonnes" => {
+                let .Some(t) = Tonnes.check(number(flag, v)?) else { fail BadOption { why: "--tonnes must be above zero, at most 100 million" } }
+                tonnes = t
+            }
+            "--seller-care" => { seller_care = share(flag, v)? }
+            "--buyer-care" => { buyer_care = share(flag, v)? }
+            "--passed-on" => { passed_on = share(flag, v)? }
+            "--penalty" => { penalty = share(flag, v)? }
+            "--switching" => { switching = cost(flag, v)? }
+            "--resale" => { resale = cost(flag, v)? }
+            "--floor" => {
+                floor = Price.check(number(flag, v)?)
+                if floor.is_none() { fail BadOption { why: "--floor must be above zero" } }
+            }
+            "--runs" => {
+                let .Some(r) = Runs.check(whole(flag, v)?) else { fail BadOption { why: "--runs must be 1000 to 1000000" } }
+                runs = r
+            }
+            "--seed" => { seed = whole(flag, v)? }
+            _ => fail BadOption { why: "unknown option $flag" }
+        }
+    }
+    if file.is_empty() { fail BadOption { why: "--file is missing" } }
+    if buys.len() == 0 { fail BadOption { why: "--buy is missing: nothing is assumed about your costs" } }
+    let .Some(others) = other else { fail BadOption { why: "--other is missing: nothing is assumed about your costs" } }
+    if buys.len() > 7 { fail BadOption { why: "at most 7 inputs" } }
+    let uses: Vec<Use> = []
+    for i in 0..buys.len() {
+        let .Some(u) = Use.check(buys[i].amount) else { fail BadOption { why: "--buy ${buys[i].id} must be 0 to 10 tonnes" } }
+        if buys[i].id == sell { fail BadOption { why: "$sell is both sold and bought" } }
+        for j in 0..i { if buys[j].id == buys[i].id { fail BadOption { why: "${buys[i].id} is bought twice" } } }
+        uses.push(u)
+    }
+    Options {
+        file, sell, buys, starts, contract: Contract { months, tonnes, uses, other: others }, price,
+        seller_care, buyer_care, passed_on, exit: Exit { penalty, switching, resale }, floor, runs, seed,
+    }
+}
+
+/// Refuses series that cannot be compared: different units, or ending in different months.
+pub fn aligned(all: Vec<Series>) fails { BadData } {
+    let end = last(all[0]).month
+    for s in all {
+        if s.unit != all[0].unit { fail BadData { why: "${s.id} is in ${s.unit}, ${all[0].id} in ${all[0].unit}; nothing is converted" } }
+        if last(s).month != end {
+            fail BadData { why: "${s.id} ends in ${month_name(last(s).month)}, ${all[0].id} in ${month_name(end)}; use series that end together" }
+        }
+    }
+}
+
+/// Starting prices: the latest in the file, or the user's own.
+pub fn starting(all: Vec<Series>, own: Vec<Buy>) -> Vec<f64> fails { BadOption } {
+    let out: Vec<f64> = []
+    for s in all {
+        let p: f64 = last(s).price
+        for o in own {
+            if o.id == s.id {
+                let .Some(mine) = Price.check(o.amount) else { fail BadOption { why: "--start ${o.id} must be above zero" } }
+                let m: f64 = mine
+                p = m
+            }
+        }
+        out.push(p)
+    }
+    for o in own {
+        let known = false
+        for s in all { if s.id == o.id { known = true } }
+        if !known { fail BadOption { why: "--start ${o.id} is not in this contract" } }
+    }
+    out
+}
+
+/// 1234567.8 as "1,234,567.8".
+pub fn money(x: f64, decimals: u64) -> str {
+    let text = std.text.fmt_f64_fixed(std.f64.abs(x), decimals)
+    let whole_len = text.find(".") ?? text.len()
+    let out = if x < 0.0 { "-" } else { "" }
+    for i in 0..whole_len {
+        if i > 0 && (whole_len - i) % 3 == 0 { out.push(",") }
+        out.push(text[i..i + 1])
+    }
+    out.push(text[whole_len..text.len()])
+    out
+}
+
+fn pct(x: f64) -> str { "${std.text.fmt_f64_fixed(x * 100.0, 1)}%" }
+
+fn story_line(label: str, xs: Vec<f64>, volume: f64) -> str {
+    let s = sorted(xs)
+    "  $label average ${money(mean(xs) / volume, 0)} a tonne, worst 5% ${money(worst(s) / volume, 0)}, loses money in ${pct(losing(s))}\n"
+}
+
+fn type_line(label: str, t: Story, volume: f64) -> str {
+    let s = sorted(t.left)
+    "  $label average ${money(mean(s) / volume, 0)} a tonne, worst 5% ${money(worst(s) / volume, 0)}, loses money in ${pct(losing(s))}, buyer leaves in ${pct(t.gone.to_f64() / s.len().to_f64())}\n"
+}
+
+pub fn report(o: Options, all: Vec<Series>, start: Vec<f64>, h: History) -> str needs { std.tasks.Tasks } {
+    let c = o.contract
+    let months: u64 = c.months
+    let tonnes: f64 = c.tonnes
+    let runs: u64 = o.runs
+    let volume = tonnes * months.to_f64()
+    let unit = all[0].unit
+    let sims = paths(h, start.view_of(), months, runs, o.seed)
+    let a = averages(c, sims, h.n)
+    let s = "CONTRACT   prices up to ${month_name(last(all[0]).month)}, ${money(runs.to_f64(), 0)} scenarios, seed ${o.seed}\n"
+    s.push("Sell ${money(tonnes, 0)} t a month for $months months: ${all[0].name}, ${money(start[0], 2)} $unit today\n")
+    for i in 1..all.len() {
+        let u: f64 = c.uses[i - 1]
+        s.push("Buy ${std.text.fmt_f64_fixed(u, 3)} t per tonne sold: ${all[i].name}, ${money(start[i], 2)} $unit today\n")
+    }
+    let others: f64 = c.other
+    s.push("Other costs: ${money(others, 2)} $unit\n\nTHE MODEL'S RECORD   band meant to hold 90% of $months-month average prices\n")
+    for x in all {
+        let r = record(x, months)
+        if r.tried > 0 { s.push("  ${x.id}: held ${r.held} of ${r.tried} past cases (${pct(r.held.to_f64() / r.tried.to_f64())}), ${r.over} ended above it\n") }
+    }
+    let z = zone(a, o.seller_care, o.buyer_care, o.passed_on)
+    s.push("\nYOUR LIMITS   ($unit)\n")
+    s.push("  Average cost of a tonne:                                  ${money(mean(a.cost), 0)}\n")
+    s.push("  Lowest fixed price that loses in at most 5% of scenarios: ${money(safe_price(a), 0)}\n\n")
+    s.push("NEGOTIATION   ($unit)\n")
+    s.push("  Below ${money(z.seller, 0)}, the seller does better at the market price.\n")
+    s.push("  Above ${money(z.buyer, 0)}, the buyer does better at the market price.\n")
+    if z.seller <= z.buyer + 0.5 { s.push("  A deal suits both between the two. The middle is ${money((z.seller + z.buyer) / 2.0, 0)}.\n") } else { s.push("  No fixed price suits both.\n") }
+    if o.price is .Some(price) {
+        let practice = paths(h, start.view_of(), months, runs, o.seed + 1000003)
+        let due = fixed_price(price, months, runs)
+        let rule = learn(due, practice, h.n, months, o.exit)
+        let t = play(c, rule, due, sims, h.n, o.exit)
+        let p: f64 = price
+        s.push("\nAT A FIXED ${money(p, 2)} $unit\n")
+        s.push(story_line("Buyer stays to the end:       ", t.kept, volume))
+        s.push(story_line("Buyer leaves when it pays:    ", t.left, volume))
+        s.push(story_line("You renegotiate at that point:", t.agreed, volume))
+        s.push("  Leaving becomes the buyer's best move in ${pct(t.gone.to_f64() / runs.to_f64())} of scenarios.\n")
+        if t.gone > 0 { s.push("  Average price the buyer would then accept to stay: ${money(t.offer, 0)}\n") }
+        s.push("  Smallest penalty that brings this to 5% or less: ${enough_penalty(due, practice, sims, h.n, months, o.exit)}% of the price\n")
+        s.push("  The threat to leave is real when the market price is below:\n")
+        for m in 0..months {
+            let at = below(rule, price, m, o.exit)
+            s.push("    month ${m + 1}: ${if at > 0.0 { money(at, 0) } else { "no realistic price" }}\n")
+        }
+        s.push("\nOTHER WAYS TO SET THE PRICE   (if the buyer leaves when it pays)\n")
+        s.push(type_line("Fixed price:                 ", t, volume))
+        let start_view = start.view_of()
+        let linked = cost_linked(price, c, sims, h.n, start_view)
+        s.push(type_line("Follows your input costs:    ", play(c, learn(cost_linked(price, c, practice, h.n, start_view), practice, h.n, months, o.exit), linked, sims, h.n, o.exit), volume))
+        if o.floor is .Some(floor) {
+            let f: f64 = floor
+            if fair_ceiling(floor, sims, h.n) is .Some(top) {
+                let rule2 = learn(market_between(f, top, practice, h.n), practice, h.n, months, o.exit)
+                s.push(type_line("Market, ${money(f, 0)} to ${money(top, 0)}:", play(c, rule2, market_between(f, top, sims, h.n), sims, h.n, o.exit), volume))
+            } else { s.push("  The floor must be below today's market price.\n") }
+        }
+    }
+    s.push("\nWHERE THE RISK IN YOUR COST COMES FROM\n")
+    for i in 1..all.len() { s.push("  ${all[i].id}: ${pct(cost_driver(c, a, sims, h.n, i - 1))}\n") }
+    s.push("\nMethod and limits: specs/G13-contract-risk.md. Not a price, not investment advice.\n")
+    s
+}
+
+pub fn records(args: Vec<str>) -> str needs { std.sys.Fs } fails { BadOption, BadData, std.sys.IoError, std.Malformed, std.json.Bad } {
+    if args.len() != 6 || args[2] != "--file" || args[4] != "--ids" { fail BadOption { why: "use --record MONTHS --file FILE --ids ID,ID" } }
+    let .Some(m) = Months.check(whole("--record", args[1])?) else { fail BadOption { why: "--record must be 1 to 12" } }
+    let months: u64 = m
+    let raw = std.json.decode<Vec<RawSeries>>(std.sys.Fs.read_text(args[3])?)?
+    let out = "Band meant to hold 90% of $months-month average prices, drawn from earlier months only\n"
+    let held: u64 = 0
+    let tried: u64 = 0
+    for id in args[5].split(",") {
+        let r = record(pick(raw, id)?, months)
+        held += r.held
+        tried += r.tried
+        if r.tried > 0 { out.push("  $id: held ${r.held} of ${r.tried} (${pct(r.held.to_f64() / r.tried.to_f64())}), ${r.over} ended above\n") } else { out.push("  $id: too short to test\n") }
+    }
+    if tried > 0 { out.push("  Together: ${pct(held.to_f64() / tried.to_f64())}\n") }
+    out
+}
+
+pub fn run(args: Vec<str>) -> str needs { std.sys.Fs, std.tasks.Tasks } fails { BadOption, BadData, std.sys.IoError, std.Malformed, std.json.Bad } {
+    if args.len() > 0 && args[0] == "--record" { return records(args)? }
+    let o = options(args)?
+    let raw = std.json.decode<Vec<RawSeries>>(std.sys.Fs.read_text(o.file)?)?
+    let all: Vec<Series> = [pick(raw, o.sell)?]
+    for b in o.buys { all.push(pick(raw, b.id)?) }
+    aligned(all)?
+    let start = starting(all, o.starts)?
+    let h = history(all)?
+    report(o, all, start, h)
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() == 0 || args[0] == "--help" {
+        std.sys.Stdio.write_out(USAGE) catch { std.sys.IoError { .. } => return 1 }
+        return 0
+    }
+    try {
+        let text = provide { std.tasks.PoolTasks } { run(args)? }
+        std.sys.Stdio.write_out(text)?
+        0
+    } catch {
+        BadOption { why } => { std.sys.Stdio.eprintln("Option error: $why. Run with --help."); 2 },
+        BadData { why } => { std.sys.Stdio.eprintln("Data error: $why."); 3 },
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("Cannot read or write $path."); 1 },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("Data error: the file is not text."); 3 },
+        std.json.Bad { .. } => { std.sys.Stdio.eprintln("Data error: the file is not a PriceWatch series file."); 3 },
+    }
+}

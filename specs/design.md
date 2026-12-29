@@ -80,7 +80,8 @@ PW3 allows only reported events, so the "simulation" is a **replay of a real run
 This section replaces the older page layouts above where they differ.
 
 - **Who it serves**: pricing teams (is this quote in line?), commodity teams (what moved this month?), strategists (how do origins and years compare?). Each question should take one choice and no scrolling.
-- **Navigation is named by task**: Prices, Compare, Alerts, All series, then Brief and guide, Methodology, Operations.
+- **Navigation is named by task**: Prices, Compare, Alerts, Contracts, All series, then Brief and guide, Methodology, Operations.
+- **Contracts** (`/contract`, spec G13): the deal on the left, the answers on the right, each under the question it answers. The heading states the main result in one sentence. On a phone, only the costs and the contract are open; the other groups open on a tap.
 - **Prices** (`/`): the series list stays beside the chart. Fertilizers come first, grouped by product, and each row shows the terms or route, the source, the latest value and the last change. Search with the box or the `/` key; arrows and Enter choose. Below 1080 px the list becomes a bar fixed to the top that opens over the page. The chart follows the choice without scrolling, with the latest value, last change, year on year, 12-month range and next-month range around it. Facts, the side-by-side table and the observation record come after.
 - **Compare** (`/commodity`): commodity, time span and frequency stay in a bar at the top. It opens on DAP instead of an index of cards.
 - **Alerts** (`/signals`): the same series list, the level form first, then only the series that have a level.

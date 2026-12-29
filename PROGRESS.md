@@ -167,6 +167,9 @@ Coverage of the 14 switched-off licensed series:
 
 - **Live** since 2026-12-13: two full runs published, the second starting from the values held on the `data` branch. One script got a 503 from GitHub while a new version was going out, and that page stayed empty; `fix/site-retry` reloads the page by itself, twice at most. Merged and pushed 2026-12-13, but GitHub Pages refused four publish attempts that evening; the 21:44 UTC run published it. It also reported success once without serving the new version: `fix/site-publish-check` makes the job look at the live site, try again, and fail openly; it adds a second daily run. Merged 2026-12-13. A repeat run on the same commit, like the daily ones, was served about 5 minutes after GitHub reported success, and the job waited for it. Chart dates (PW1): year labels get their own smaller spacing, so a 5-year chart on a phone shows every year instead of one (`fix/phone-chart-dates`).
 
+- **Contract simulator**, live as the Contracts page (owner requests, 2026-12-28 and 29; spec G13): engine in `sim/`, written in Blood 0.0.26; page in `web/contract.*`, shared by the local app and the public site. Lowest safe price, range both sides accept, contract types, walk-away game. Tests: 18 Blood, 1 on the published build, page checks in `test_api.py` and `test_publish.py`.
+  - Next: a pricing professional checks it on a closed contract. The knowledge graph does not include it yet.
+
 ### Next
 0. Check the first scheduled run of the public site, then update the knowledge graph.
 1. Owner: decide whether to ask India's Department of Commerce for permission (TradeStat).

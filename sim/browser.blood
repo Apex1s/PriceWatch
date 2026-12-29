@@ -1,0 +1,158 @@
+/// The same engine for a web page, through WebAssembly. No network, no files: the page hands over the numbers.
+namespace sim
+
+pub const BINS: u64 = 40
+pub const TERMS: u64 = 16
+pub const OUT: u64 = 99
+
+fn three(json: [u8]) -> Vec<Series> fails { BadData, std.json.Bad, std.Malformed } {
+    let raw = std.json.decode<Vec<RawSeries>>(std.text.from_utf8_slice(json)?)?
+    let all: Vec<Series> = [pick(raw, "BR.map-ma")?, pick(raw, "BR.sulphur")?, pick(raw, "BR.ammonia")?]
+    aligned(all)?
+    all
+}
+
+fn share_of(x: f64) -> Share fails { BadOption } {
+    let .Some(s) = Share.check(x / 100.0) else { fail BadOption { why: "a percentage" } }
+    s
+}
+
+fn cost_of(x: f64) -> Cost fails { BadOption } {
+    let .Some(c) = Cost.check(x) else { fail BadOption { why: "a cost" } }
+    c
+}
+
+fn use_of(x: f64) -> Use fails { BadOption } {
+    let .Some(u) = Use.check(x) else { fail BadOption { why: "an input" } }
+    u
+}
+
+/// Average, worst 5%, share that loses money, share in which the buyer leaves.
+fn summary(s: Story, mut out: [f64]) {
+    let left = sorted(s.left)
+    out[0] = mean(left)
+    out[1] = worst(left)
+    out[2] = losing(left)
+    out[3] = s.gone.to_f64() / left.len().to_f64()
+}
+
+/// `t`: months, tonnes a month, fixed price (0: none yet), prices today of MAP, sulphur and ammonia, tonnes of sulphur and
+/// ammonia used, other costs, penalty %, switching cost, resale cost, seller care %, buyer care %, passed on %, floor (0: none).
+fn compute(json: [u8], t: [f64], runs: Runs, seed: u64, mut out: [f64]) fails { BadData, BadOption, std.json.Bad, std.Malformed } {
+    for v in t { if !std.f64.is_finite(v) { fail BadOption { why: "not a number" } } }
+    for i in 0..OUT { out[i] = 0.0 }
+    if t[0] < 1.0 || t[0] > 12.0 || t[2] < 0.0 || t[15] < 0.0 { fail BadOption { why: "months or price" } }
+    let .Some(length) = Months.check(t[0].to_u64()) else { fail BadOption { why: "months" } }
+    let .Some(tonnes) = Tonnes.check(t[1]) else { fail BadOption { why: "tonnes" } }
+    for i in 3..6 { if Price.check(t[i]).is_none() { fail BadOption { why: "a price today" } } }
+    let c = Contract { months: length, tonnes, uses: [use_of(t[6])?, use_of(t[7])?], other: cost_of(t[8])? }
+    let e = Exit { penalty: share_of(t[9])?, switching: cost_of(t[10])?, resale: cost_of(t[11])? }
+    let seller = share_of(t[12])?
+    let buyer = share_of(t[13])?
+    let on = share_of(t[14])?
+    let h = history(three(json)?)?
+    let months: u64 = length
+    let count: u64 = runs
+    let size = months * h.n
+    let sims = paths_here(h, t[3..6], months, count, seed)
+    let a = averages(c, sims, h.n)
+    let z = zone(a, seller, buyer, on)
+    out[0] = mean(a.cost)
+    out[1] = safe_price(a)
+    out[2] = z.seller
+    out[3] = z.buyer
+    out[4] = mean(a.price)
+    for i in 0..3 {
+        let avg: Vec<f64> = []
+        for r in 0..count {
+            let s = 0.0
+            for m in 0..months { s += sims[r * size + m * h.n + i] }
+            avg.push(s / months.to_f64())
+        }
+        let band = sorted(avg)
+        out[43 + i * 2] = percentile(band, 5)
+        out[44 + i * 2] = percentile(band, 95)
+    }
+    out[98] = cost_driver(c, a, sims, h.n, 0)
+    let .Some(price) = Price.check(t[2]) else { return }
+    let practice = paths_here(h, t[3..6], months, count, seed + 1000003)
+    let due = fixed_price(price, months, count)
+    let rule = learn(due, practice, h.n, months, e)
+    let s = play(c, rule, due, sims, h.n, e)
+    let kept = sorted(s.kept)
+    let left = sorted(s.left)
+    let agreed = sorted(s.agreed)
+    out[5] = mean(kept)
+    out[6] = worst(kept)
+    out[7] = losing(kept)
+    out[8] = mean(left)
+    out[9] = worst(left)
+    out[10] = losing(left)
+    out[11] = mean(agreed)
+    out[12] = worst(agreed)
+    out[13] = losing(agreed)
+    out[14] = s.gone.to_f64() / count.to_f64()
+    out[15] = s.offer
+    out[16] = enough_penalty(due, practice, sims, h.n, months, e).to_f64()
+    for m in 0..months {
+        out[19 + m] = below(rule, price, m, e)
+        out[31 + m] = rule.ahead[m]
+    }
+    let follows = learn(cost_linked(price, c, practice, h.n, t[3..6]), practice, h.n, months, e)
+    summary(play(c, follows, cost_linked(price, c, sims, h.n, t[3..6]), sims, h.n, e), mut out[89..93])
+    if Price.check(t[15]) is .Some(floor) {
+        if fair_ceiling(floor, sims, h.n) is .Some(top) {
+            let bounded = learn(market_between(floor, top, practice, h.n), practice, h.n, months, e)
+            summary(play(c, bounded, market_between(floor, top, sims, h.n), sims, h.n, e), mut out[93..97])
+            out[97] = top
+        }
+    }
+    // The bars cover the middle 98%; the few scenarios beyond are counted in the end bars.
+    let lo = percentile(kept, 1)
+    let hi = percentile(kept, 99)
+    out[17] = lo
+    out[18] = hi
+    let width = (hi - lo) / BINS.to_f64()
+    for x in kept {
+        let at: u64 = if x <= lo || !(width > 0.0) { 0 } else { std.num.min(((x - lo) / width).to_u64(), BINS - 1) }
+        out[49 + at] = out[49 + at] + 1.0
+    }
+}
+
+/// Returns 0, 1 for bad options, 2 for bad data, 3 for wrong sizes.
+@export("deal")
+pub fn deal(json: [u8], terms: [f64], runs: u32, seed: u32, mut out: [f64]) -> i32 {
+    if terms.len() != TERMS || out.len() != OUT { return 3 }
+    let .Some(n) = Runs.check(runs.to_u64()) else { return 1 }
+    try {
+        compute(json, terms, n, seed.to_u64(), mut out)?
+        0
+    } catch {
+        BadOption { .. } => 1,
+        BadData { .. } => 2,
+        std.json.Bad { .. } => 2,
+        std.Malformed { .. } => 2,
+    }
+}
+
+/// The model's record for the three series over `months` months: cases held, cases above, cases tried.
+@export("deal_record")
+pub fn deal_record(json: [u8], months: u32, mut out: [f64]) -> i32 {
+    if out.len() != 9 { return 3 }
+    let .Some(m) = Months.check(months.to_u64()) else { return 1 }
+    let length: u64 = m
+    try {
+        let all = three(json)?
+        for i in 0..3 {
+            let r = record(all[i], length)
+            out[i * 3] = r.held.to_f64()
+            out[i * 3 + 1] = r.over.to_f64()
+            out[i * 3 + 2] = r.tried.to_f64()
+        }
+        0
+    } catch {
+        BadData { .. } => 2,
+        std.json.Bad { .. } => 2,
+        std.Malformed { .. } => 2,
+    }
+}

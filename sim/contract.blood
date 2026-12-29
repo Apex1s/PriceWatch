@@ -1,0 +1,84 @@
+/// The contract, its margin and the risk figures.
+namespace sim
+
+/// 12 months is the longest length at which the model holds 90% on long price histories (specs/G13, section 3).
+pub type Months = u64 where self >= 1 && self <= 12
+pub type Tonnes = f64 where self > 0.0 && self <= 1.0e8
+/// Tonnes of an input used per tonne sold.
+pub type Use = f64 where self >= 0.0 && self <= 10.0
+/// Dollars per tonne, zero or more.
+pub type Cost = f64 where self >= 0.0 && self <= 1.0e9
+/// Zero to one.
+pub type Share = f64 where self >= 0.0 && self <= 1.0
+pub type Runs = u64 where self >= 1000 && self <= 1000000
+
+/// Sells one product at a fixed price, buys inputs at the market price. Price 0 is the product, price k + 1 is input k.
+pub struct Contract { months: Months, tonnes: Tonnes, uses: Vec<Use>, other: Cost }
+
+/// What a tonne costs to make in month `m` of a scenario.
+pub fn cost_at(c: Contract, path: [f64], n: u64, m: u64) -> f64 {
+    let t: f64 = c.other
+    for i in 1..n {
+        let u: f64 = c.uses[i - 1]
+        t += u * path[m * n + i]
+    }
+    t
+}
+
+/// Averages over the contract, one entry per scenario.
+pub struct Averages { price: Vec<f64>, cost: Vec<f64> }
+
+pub fn averages(c: Contract, sims: Vec<f64>, n: u64) -> Averages {
+    let months: u64 = c.months
+    let size = months * n
+    let price: Vec<f64> = []
+    let cost: Vec<f64> = []
+    for r in 0..(sims.len() / size) {
+        let path = sims.view_of()[r * size..(r + 1) * size]
+        let p = 0.0
+        let q = 0.0
+        for m in 0..months {
+            p += path[m * n]
+            q += cost_at(c, path, n, m)
+        }
+        price.push(p / months.to_f64())
+        cost.push(q / months.to_f64())
+    }
+    Averages { price, cost }
+}
+
+pub fn sorted(xs: Vec<f64>) -> Vec<f64> {
+    let out = xs.clone()
+    out.sort_by { a, b => if a < b { .Less } else if a > b { .Greater } else { .Equal } }
+    out
+}
+
+/// Nearest-rank percentile of sorted values.
+pub fn percentile(xs: Vec<f64>, pct: u64) -> f64 {
+    let rank = (xs.len() * pct + 99) / 100
+    xs[if rank == 0 { 0 } else { rank - 1 }]
+}
+
+pub fn mean(xs: Vec<f64>) -> f64 {
+    let t = 0.0
+    for x in xs { t += x }
+    t / xs.len().to_f64()
+}
+
+/// Average of the lowest 5% of sorted values.
+pub fn worst(xs: Vec<f64>) -> f64 {
+    let n = (xs.len() * 5 + 99) / 100
+    let t = 0.0
+    for i in 0..n { t += xs[i] }
+    t / n.to_f64()
+}
+
+pub fn losing(xs: Vec<f64>) -> f64 {
+    let n: u64 = 0
+    for x in xs { if x < 0.0 { n += 1 } }
+    n.to_f64() / xs.len().to_f64()
+}
+
+/// The lowest fixed price that loses money in at most 5% of scenarios, if the buyer stays to the end. At a fixed
+/// price a scenario loses exactly when its average cost is above that price, so this is read off, not searched for.
+pub fn safe_price(a: Averages) -> f64 { percentile(sorted(a.cost), 95) }

@@ -3,7 +3,7 @@
 For a producer who sells MAP and buys sulphur and ammonia: the lowest safe price, the prices both sides can accept, the contract type to offer, and whether a buyer's threat to leave is real. Written in [Blood](https://github.com/anomalyco/blood) 0.0.26. Method, checks and limits: [specs/G13](../specs/G13-contract-risk.md).
 
 ## See it in the browser
-No Blood needed: the engine is already built in `web/risk.wasm`.
+No Blood needed: the engine is already built in `web/risk.wasm`. On Windows, double-click `Start contract simulator.cmd` in the main folder. Elsewhere:
 
 ```
 python -m http.server 8790 --bind 127.0.0.1 --directory sim/web

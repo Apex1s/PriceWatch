@@ -1,27 +1,27 @@
 {
  "bls": {
   "fetched": "2026-12-31T20:35:12+00:00",
-  "ok": true,
+  "ok": false,
   "series": 4
  },
  "comexstat": {
-  "fetched": "2026-12-31T20:35:12+00:00",
+  "fetched": "2027-01-01T13:38:29+00:00",
   "ok": true,
   "series": 5
  },
  "eurostat": {
-  "fetched": "2026-12-31T20:35:12+00:00",
+  "fetched": "2027-01-01T13:38:29+00:00",
   "last_update": "16/12/26 11:00:00",
   "ok": true,
   "series": 7
  },
  "indec": {
-  "fetched": "2026-12-31T20:35:12+00:00",
+  "fetched": "2027-01-01T13:38:29+00:00",
   "ok": true,
   "series": 3
  },
  "worldbank": {
-  "fetched": "2026-12-31T20:35:12+00:00",
+  "fetched": "2027-01-01T13:38:29+00:00",
   "ok": true,
   "series": 70
  }

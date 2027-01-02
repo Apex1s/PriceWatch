@@ -5,23 +5,23 @@
   "series": 4
  },
  "comexstat": {
-  "fetched": "2027-01-01T20:53:47+00:00",
+  "fetched": "2027-01-02T12:11:33+00:00",
   "ok": true,
   "series": 5
  },
  "eurostat": {
-  "fetched": "2027-01-01T20:53:47+00:00",
+  "fetched": "2027-01-02T12:11:33+00:00",
   "last_update": "16/12/26 11:00:00",
   "ok": true,
   "series": 7
  },
  "indec": {
-  "fetched": "2027-01-01T20:53:47+00:00",
+  "fetched": "2027-01-02T12:11:33+00:00",
   "ok": true,
   "series": 3
  },
  "worldbank": {
-  "fetched": "2027-01-01T20:53:47+00:00",
+  "fetched": "2027-01-02T12:11:33+00:00",
   "ok": true,
   "series": 70
  }
